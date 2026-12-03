@@ -86,6 +86,7 @@
   .years span { color: var(--muted); font-weight: 400; }
 
   .chart-lg { height: 440px; }
+  .chart-md { height: 280px; }
   .chart-xl { height: 520px; }
   .total-line { color: var(--muted); margin: 0 0 4px; }
   .total-line b { color: var(--ink); }
@@ -122,7 +123,27 @@
   .dim { color: var(--muted); }
 
   .ctx-head { margin-top: 18px; }
-  .ctx-grid { margin: 0 0 22px; }
+  .country-total { margin: 8px 0 0; color: var(--muted); }
+  .src-stats { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 24px; }
+  .src-stat { border-left: 4px solid; padding: 2px 0 2px 10px; display: flex; flex-direction: column; }
+  .src-stat b { font-size: 1.15rem; }
+  .src-stat span { font-size: .82rem; color: var(--muted); }
+  .legend-key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .85rem; margin: 4px 0 8px; }
+  .legend-key i { display: inline-block; width: 20px; height: 4px; margin-right: 6px; vertical-align: middle; }
+  /* Four income-group panels: four across, two by two, or one column, never three and one */
+  .ad-panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; margin: 6px 0 22px; }
+  @media (max-width: 1100px) { .ad-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) { .ad-panels { grid-template-columns: 1fr; } }
+  /* Activity titles wrap, so the IATI identifier, years and amount stay in view */
+  #act-table td:first-child { white-space: normal; min-width: 240px; max-width: 520px; }
+  .ad-panels h3 { font-size: .95rem; margin: 0 0 2px; color: var(--title); }
+  .ad-panels .chart-sm { height: 240px; }
+  .verdict p { margin: 0 0 8px; max-width: none; }
+  .verdict { margin: 4px 0 14px; }
+  .country-total b { font-size: 1.25rem; color: var(--ink); }
+  .ctx-grid { margin: 0 0 6px; }
+  .whopays { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 18px; align-items: center; margin-bottom: 22px; }
+  @media (max-width: 760px) { .whopays { grid-template-columns: 1fr; } }
   .ctx-group { margin: 0 0 16px; }
   .ctx-group-title { font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
                      color: var(--muted); margin: 0 0 6px; }
@@ -324,6 +345,13 @@
     <p class="period" id="ctx-period">Latest figure within the selected years, with the trend across them. Health spending is from WHO's
       Global Health Expenditure Database, income and debt from the World Bank and IMF, and population from the UN.</p>
     <div class="ctx-grid" id="cty-context"></div>
+    <section class="ctx-group" id="cty-whopays" hidden>
+      <h3 class="ctx-group-title">Who pays for health</h3>
+      <div class="whopays">
+        <div id="cty-whopays-chart" class="chart-md" role="img" aria-label="Health spending per person by who pays, by year"></div>
+        <p class="period" id="cty-whopays-text"></p>
+      </div>
+    </section>
     <div class="section-head">
       <h2 class="section" id="cty-chart-title">Health aid over time</h2>
     </div>
@@ -336,6 +364,33 @@
     </div>
     <p class="period" id="cty-table-period"></p>
     <div class="table-scroll"><table id="cty-table"></table></div>
+
+    <section id="cty-alldonors" hidden>
+      <div class="section-head"><h2 class="section" id="cty-alldonors-title">Health aid from all donors, by source</h2></div>
+      <p class="period" id="cty-alldonors-text"></p>
+      <div id="cty-alldonors-chart" class="chart-lg" role="img"></div>
+      <div class="src-stats" id="cty-alldonors-stats"></div>
+    </section>
+
+    <section id="cty-activities" hidden>
+      <div class="section-head">
+        <h2 class="section" id="act-title">Activities, largest first</h2>
+        <button class="dl" data-csv="activities">Download CSV</button>
+      </div>
+      <div class="controls">
+        <label class="field">Funder
+          <select id="act-funder" class="narrow">
+            <option value="all">Global Fund, Gavi and IDA</option>
+            <option value="Global Fund">Global Fund</option>
+            <option value="Gavi">Gavi</option>
+            <option value="IDA">IDA</option>
+          </select>
+        </label>
+      </div>
+      <p class="period" id="act-text"></p>
+      <div id="act-chart" class="chart-lg" role="img"></div>
+      <div class="table-scroll"><table id="act-table"></table></div>
+    </section>
   </section>
 
   <section role="tabpanel" id="panel-sources" aria-labelledby="tab-sources" tabindex="0" hidden>
@@ -352,6 +407,19 @@
     <div class="table-scroll"><table id="src-table"></table></div>
     <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA, because d-portal's
       country totals don't return regional money; "n/a" marks the funders without it.</p>
+
+    <section id="ad-block" hidden>
+      <div class="section-head"><h2 class="section">Health aid from all donors, by source</h2></div>
+      <p class="period" id="ad-text"></p>
+      <div class="ad-panels" id="ad-panels"></div>
+      <div class="section-head">
+        <h2 class="section">Which source is most reliable?</h2>
+        <label class="field">Income group <select id="ad-group" class="narrow"></select></label>
+      </div>
+      <div class="verdict" id="ad-verdict"></div>
+      <div class="table-scroll"><table id="ad-table"></table></div>
+      <p class="footnote" id="ad-notes"></p>
+    </section>
 
     <div class="section-head">
       <h2 class="section">Which funders report to each source, by year</h2>
@@ -408,6 +476,14 @@
   const ctxVal = (c, y, f) => { const r = CTX.get(c * 10000 + y), i = CF.indexOf(f); return r && i >= 0 ? r[i + 2] : null; };
   const pop = (c, y) => ctxVal(c, y, "population_un") ?? ctxVal(c, y, "population");
   for (const r of ROWS) { const p = ctxVal(r[3], r[4], "ppp_factor"); r[11] = p != null ? Math.round(r[5] * p) : null; }
+  // Adrian's comparison of all donors' health aid by source (compare_sources.R), in USD millions
+  const S = window.SOURCES || null;
+  if (S) ["overlap_years", "ihme_prelim_years", "health_groups", "ihme_dropped_channels", "ihme_dropped_sources"]
+    .forEach(k => { S.meta[k] = [].concat(S.meta[k] ?? []); });
+  const AD_KEYS = [["iati", "IATI"], ["crs", "CRS"], ["ihme", "IHME"]];
+  const WHO_COLOR = "#394649";   // CGD Dark Gray (set here, before the palette is defined)
+  // Activities: Global Fund, Gavi and IDA in IATI, by project, recipient and year (current US dollars)
+  const ACT = V.activities || { ids: [], titles: [], rows: [] };
   // Years IHME marks as preliminary
   const IHME_PRELIM = [...new Set(ROWS.filter(r => r[0] === 2 && r[10] === 1).map(r => r[4]))].sort();
 
@@ -458,7 +534,7 @@
   const DEFAULTS = { source: 0, dollars: "con", from: 2015, to: 2023,
                      funder: "all", groupby: "income", basis: "then", country: KENYA >= 0 ? KENYA : 0, tab: "income",
                      ctyMode: "funders", ctyFunder: "all", shTarget: "low", shBasis: "then", shFocus: "none",
-                     agency: "all", perPerson: false };
+                     agency: "all", perPerson: false, actFunder: "all" };
   const state = Object.assign({}, DEFAULTS);
   const allYears = [];
   Object.values(COV).forEach(([a, b]) => { for (let y = a; y <= b; y++) if (!allYears.includes(y)) allYears.push(y); });
@@ -483,6 +559,7 @@
     if ((v = pick("g", x => ["income", "lending", "fcv", "debt"].includes(x)))) state.groupby = v;
     if ((v = pick("ag", x => M.agencies.includes(x)))) state.agency = String(M.agencies.indexOf(v));
     if ((v = pick("pp", x => x === "1" || x === "0"))) state.perPerson = v === "1";
+    if ((v = pick("af", x => ["all", "Global Fund", "Gavi", "IDA"].includes(x)))) state.actFunder = v;
     if ((v = pick("b", x => x === "then" || x === "now"))) state.basis = v;
     if ((v = pick("c", x => C.some(c => c[0] === x)))) state.country = C.findIndex(c => c[0] === v);
     if ((v = pick("cm", x => x === "funders" || x === "sources"))) state.ctyMode = v;
@@ -498,7 +575,7 @@
       c: C[state.country] ? C[state.country][0] : "", cm: state.ctyMode,
       cf: state.ctyFunder === "all" ? "all" : M.funders[state.ctyFunder],
       st: state.shTarget, sb: state.shBasis, sf: state.shFocus === "none" ? "none" : M.funders[state.shFocus],
-      ag: state.agency === "all" ? "all" : M.agencies[+state.agency], pp: state.perPerson ? "1" : "0" });
+      ag: state.agency === "all" ? "all" : M.agencies[+state.agency], pp: state.perPerson ? "1" : "0", af: state.actFunder });
     try { history.replaceState(null, "", "#" + p.toString()); } catch (e) { /* some browsers block this for local files */ }
   }
 
@@ -1047,6 +1124,9 @@
   ctyFunder.innerHTML = '<option value="all">All funders</option>' + M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
   ctyMode.value = state.ctyMode; ctyFunder.value = state.ctyFunder;
   ctyMode.addEventListener("change", e => { state.ctyMode = e.target.value; render(); });
+  const actFunder = document.getElementById("act-funder");
+  actFunder.value = state.actFunder;
+  actFunder.addEventListener("change", e => { state.actFunder = e.target.value; render(); });
   const ctyMeasure = document.getElementById("cty-measure");
   ctyMeasure.value = state.perPerson ? "pp" : "total";
   ctyMeasure.addEventListener("change", e => { state.perPerson = e.target.value === "pp"; render(); });
@@ -1088,7 +1168,14 @@
     document.getElementById("cty-head").innerHTML =
       `<div><div class="country-name">${flag}<h2>${esc(c[1])}</h2></div>` +
       `<div class="tags"><span>Income group (FY27): <b>${esc(inc)}</b></span>` +
-      `<span>Lending group: <b>${esc(lend)}</b></span>${fcv ? `<span>${fcv}</span>` : ""}</div></div>` +
+      `<span>Lending group: <b>${esc(lend)}</b></span>${fcv ? `<span>${fcv}</span>` : ""}</div>` +
+      (() => {
+        const r = rangeFor(si);
+        if (!r) return "";
+        let t = 0; for (const row of ROWS) if (row[3] === ci && row[0] === si && row[4] >= r[0] && row[4] <= r[1]) t += row[vi] || 0;
+        return `<p class="country-total"><b>${fmt(t)}</b> from the ${M.funders.length} funders in ${s}, ${span(r)}` +
+               `${si === 0 ? " (IATI may double count)" : ""}, in ${dollarsLabel()}</p>`;
+      })() + `</div>` +
       `<div class="globe" id="cty-globe" role="img"></div>`;
     renderGlobe(c[0], c[1]);
     renderContext(ci, c);
@@ -1097,19 +1184,173 @@
     if (state.ctyMode === "sources") renderCountrySources(c, ci, vi);
     else renderCountryFunders(c, ci, si, s, vi);
     renderCountryTable(c, ci, si, vi);
+    renderCountryAllDonors(c);
+    renderActivities(c, ci);
+  }
+
+  // ---- All donors, by source, for one country (Adrian's comparison, with WHO as a reference) ----
+  function renderCountryAllDonors(c) {
+    const box = document.getElementById("cty-alldonors");
+    const rows = S && c[9] ? S.countries[c[9]] : null;
+    box.hidden = !S;
+    if (!S) return;
+    document.getElementById("cty-alldonors-title").textContent = `Health aid to ${c[1]} from all donors, by source`;
+    const text = document.getElementById("cty-alldonors-text");
+    if (!rows) {
+      text.textContent = `None of the sources records health aid from all donors to ${c[1]} in this comparison, which covers low- and middle-income countries.`;
+      Plotly.purge("cty-alldonors-chart"); document.getElementById("cty-alldonors-stats").innerHTML = "";
+      return;
+    }
+    const inRange = rows.filter(r => r[0] >= state.from && r[0] <= state.to);
+    text.textContent = `Every donor's health aid to ${c[1]}, not only the ${M.funders.length} funders above, as IATI, the OECD CRS and IHME record it, ` +
+      `with WHO's figure for all external health spending as a reference. Constant ${S.meta.base_year} US dollars (the dollars setting doesn't apply). ` +
+      `From Adrian's source comparison (compare_sources.R); each line stops where that source's data run out.`;
+    const yrs = inRange.map(r => r[0]);
+    const traces = AD_KEYS.map(([k, n], i) => ({ type: "scatter", mode: "lines+markers", name: n, x: yrs,
+      y: inRange.map(r => r[i + 1]), connectgaps: false, line: { color: SRC_COLORS[n], width: 3.5 }, marker: { size: 6 },
+      text: inRange.map(r => r[i + 1] == null ? "" : fmt(r[i + 1] * 1e6)), hovertemplate: "%{x} · " + n + ": %{text}<extra></extra>" }))
+      .concat([{ type: "scatter", mode: "lines", name: "WHO: all external health spending", x: yrs, y: inRange.map(r => r[4]),
+        connectgaps: false, line: { color: WHO_COLOR, width: 2, dash: "dash" },
+        text: inRange.map(r => r[4] == null ? "" : fmt(r[4] * 1e6)), hovertemplate: "%{x} · WHO external: %{text}<extra></extra>" }]);
+    const el = document.getElementById("cty-alldonors-chart");
+    const narrow = isNarrow(el);
+    CHART_TITLE["cty-alldonors-chart"] = `Health aid to ${c[1]} from all donors, by source (constant ${S.meta.base_year} US dollars)`;
+    CHART_SOURCES["cty-alldonors-chart"] = M.sources; CHART_SI["cty-alldonors-chart"] = -1;
+    Plotly.react(el, traces, baseLayout({ xaxis: yearAxis(yrs, -1, narrow),
+      yaxis: { showgrid: false, zeroline: false, tickprefix: "$", ticksuffix: "m", tickformat: ",.0f", fixedrange: true, rangemode: "tozero" },
+      legend: { orientation: "h", y: -0.18, x: 0 }, margin: { l: 70, r: 16, t: 10, b: 60 } }), PLOT_CONFIG);
+    // Totals over the comparison years, and each as a share of CRS
+    const yrsCmp = S.meta.overlap_years;
+    const tot = AD_KEYS.map((_, i) => { const v = rows.filter(r => yrsCmp.includes(r[0]) && r[i + 1] != null).map(r => r[i + 1]); return v.length ? v.reduce((a, b) => a + b, 0) * 1e6 : null; });
+    document.getElementById("cty-alldonors-stats").innerHTML = AD_KEYS.map(([k, n], i) =>
+      `<div class="src-stat" style="border-left-color:${SRC_COLORS[n]}"><b>${tot[i] == null ? "No data" : fmt(tot[i])}</b>` +
+      `<span>${n}, ${span([Math.min(...yrsCmp), Math.max(...yrsCmp)])}${i !== 1 && tot[i] != null && tot[1] ? `, ${Math.round(100 * tot[i] / tot[1])}% of CRS` : ""}</span></div>`).join("");
+  }
+
+  // ---- Activities: the Global Fund, Gavi and IDA in IATI, largest first ----
+  const ACT_COLORS = [CGD.teal, CGD.gold, CGD.blue, CGD.lightBlue, CGD.lightGold, CGD.tealGray, CGD.darkGray, CGD.darkTeal];
+  const ACT_OTHER = CGD.lightGray, ACT_TOP = 8;
+  // Deflator by year, from the core table (constant over current dollars)
+  const DEFL = {};
+  (() => { const a = {}, b = {}; for (const r of ROWS) if (r[5] > 0) { a[r[4]] = (a[r[4]] || 0) + r[6]; b[r[4]] = (b[r[4]] || 0) + r[5]; }
+           for (const y in a) DEFL[y] = a[y] / b[y]; })();
+  const actValue = (usd, c, y) => state.dollars === "cur" ? usd : state.dollars === "con" ? usd * (DEFL[y] || 1)
+    : (ctxVal(c, y, "ppp_factor") != null ? usd * ctxVal(c, y, "ppp_factor") : null);
+  const trunc = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+  function renderActivities(c, ci) {
+    const box = document.getElementById("cty-activities");
+    box.hidden = !ACT.ids.length;
+    if (!ACT.ids.length) return;
+    const r = rangeFor(0);
+    const pick = state.actFunder;
+    const fIdx = pick === "all" ? ["Global Fund", "Gavi", "IDA"].map(f => M.funders.indexOf(f)) : [M.funders.indexOf(pick)];
+    const who = pick === "all" ? "the Global Fund, Gavi and IDA" : (pick === "Global Fund" ? "the Global Fund" : pick);
+    document.getElementById("act-title").textContent = `Activities in ${c[1]}, largest first`;
+    const acts = new Map();
+    if (r) for (const row of ACT.rows) {
+      if (row[2] !== ci || row[3] < r[0] || row[3] > r[1] || !fIdx.includes(row[1])) continue;
+      const v = actValue(row[4], ci, row[3]); if (v == null) continue;
+      let a = acts.get(row[0]);
+      if (!a) acts.set(row[0], a = { id: row[0], f: row[1], byYear: {}, total: 0, first: row[3], last: row[3] });
+      a.byYear[row[3]] = (a.byYear[row[3]] || 0) + v; a.total += v;
+      a.first = Math.min(a.first, row[3]); a.last = Math.max(a.last, row[3]);
+    }
+    const list = [...acts.values()].filter(a => a.total).sort((p, q) => q.total - p.total);
+    const text = document.getElementById("act-text");
+    const tbl = document.getElementById("act-table"), el = document.getElementById("act-chart");
+    if (!list.length) {
+      text.textContent = `IATI records no disbursements from ${who} to ${c[1]}${r ? " in " + span(r) : ""}. Project-level data cover only these three funders so far.`;
+      Plotly.purge(el); el.hidden = true; tbl.innerHTML = "";
+      document.querySelector('button[data-csv="activities"]').hidden = true;
+      return;
+    }
+    el.hidden = false; document.querySelector('button[data-csv="activities"]').hidden = false;
+    text.textContent = `Disbursements from ${who} to ${c[1]} reported to IATI, ${span(r)}, in ${dollarsLabel()}, by activity. ` +
+      `Only these three funders have project-level data so far, from the same IATI transactions as Adrian's dashboard; activities spread over several countries are left out, ` +
+      `so totals can differ slightly from the chart above.` + (r[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
+    const ys = seq(r[0], r[1]);
+    const top = list.slice(0, ACT_TOP), rest = list.slice(ACT_TOP);
+    const colorOf = new Map(top.map((a, i) => [a.id, ACT_COLORS[i % ACT_COLORS.length]]));
+    const traces = top.map(a => ({ type: "bar", name: esc(trunc(ACT.titles[a.id] || ACT.ids[a.id], 60)), x: ys,
+      y: ys.map(y => a.byYear[y] || 0), marker: { color: colorOf.get(a.id), line: { color: "#FFFFFF", width: 1 } },
+      text: ys.map(y => fmt(a.byYear[y] || 0)), textposition: "none",
+      hovertemplate: "%{x} · %{text}<extra>" + esc(trunc(ACT.titles[a.id] || "", 50)) + "</extra>" }));
+    if (rest.length) {
+      const ysum = ys.map(y => rest.reduce((t, a) => t + (a.byYear[y] || 0), 0));
+      traces.push({ type: "bar", name: `Other activities (${rest.length})`, x: ys, y: ysum,
+        marker: { color: ACT_OTHER, line: { color: "#FFFFFF", width: 1 } }, text: ysum.map(fmt), textposition: "none",
+        hovertemplate: "%{x} · %{text}<extra>Other activities</extra>" });
+    }
+    const maxY = Math.max(0, ...ys.map((_, k) => traces.reduce((t, tr) => t + tr.y[k], 0)));
+    const u = unitFor(maxY);
+    traces.forEach(t => { t.y = t.y.map(v => v / u.div); });
+    const narrow = isNarrow(el);
+    el.style.height = (narrow ? 360 : 400) + Math.ceil(traces.length / (narrow ? 1 : 2)) * 20 + "px";
+    CHART_TITLE["act-chart"] = `IATI: health aid to ${c[1]} from ${who} by activity, ${span(r)} (${dollarsLabel()})`;
+    CHART_SOURCES["act-chart"] = ["IATI"]; CHART_SI["act-chart"] = 0;
+    Plotly.react(el, traces, baseLayout({ barmode: "stack", xaxis: yearAxis(ys, 0, narrow), yaxis: moneyAxis(u),
+      legend: { orientation: "h", y: -0.12, x: 0, font: { size: 11 } }, margin: { l: 64, r: 16, t: 10, b: 40 } }), PLOT_CONFIG);
+    // Table: every activity, largest first, linked to d-portal
+    const showF = pick === "all";
+    tbl.innerHTML = `<thead><tr><th>Activity</th><th>IATI identifier</th>${showF ? "<th>Funder</th>" : ""}<th class="num">Years</th><th class="num">Disbursed</th></tr></thead><tbody>` +
+      list.map(a => `<tr><td><span class="swatch" style="background:${colorOf.get(a.id) || ACT_OTHER}"></span>${esc(ACT.titles[a.id] || ACT.ids[a.id])}</td>` +
+        `<td><a href="https://d-portal.org/ctrack.html#view=act&aid=${encodeURIComponent(ACT.ids[a.id])}" target="_blank" rel="noopener">${esc(ACT.ids[a.id])}</a></td>` +
+        (showF ? `<td>${esc(M.funders[a.f])}</td>` : "") +
+        `<td class="num">${a.first === a.last ? a.first : a.first + "–" + a.last}</td><td class="num">${fmt(a.total)}</td></tr>`).join("") + "</tbody>";
+    setCSV("activities", ["iso3", "country", "funder", "iati_identifier", "title", "first_year", "last_year", "dollars", "amount"],
+      list.map(a => [c[0], c[1], M.funders[a.f], ACT.ids[a.id], ACT.titles[a.id] || "", a.first, a.last, dollarsKey(), Math.round(a.total)]),
+      `activities_${c[0]}_${pick === "all" ? "GF_Gavi_IDA" : pick}_${span(r)}_${state.dollars}`);
   }
 
   // ---- Country context: health spending, population, income, debt (from the context table) ----
-  function sparkline(vals) {
-    const pts = vals.map((v, i) => [i, v]).filter(p => p[1] != null);
+  // Small trend line; years that are UN or IMF projections are drawn dashed after the last actual year
+  function sparkline(vals, proj) {
+    const pts = vals.map((v, i) => [i, v, proj ? !!proj[i] : false]).filter(p => p[1] != null);
     if (pts.length < 2) return "";
     const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), n = vals.length - 1 || 1;
     const X = i => 2 + (i / n) * 116, Y = v => hi === lo ? 14 : 26 - ((v - lo) / (hi - lo)) * 22;
-    const d = pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
-    const last = pts[pts.length - 1];
-    return `<svg class="spark" viewBox="0 0 120 28" aria-hidden="true"><path d="${d}" fill="none" stroke="${CGD.teal}" stroke-width="1.6"/>` +
-           `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="2.2" fill="${CGD.teal}"/></svg>`;
+    const path = ps => ps.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+    const firstProj = pts.findIndex(p => p[2]);
+    const actual = firstProj === -1 ? pts : pts.slice(0, firstProj);
+    const projected = firstProj === -1 ? [] : pts.slice(Math.max(0, firstProj - 1));
+    const last = actual.length ? actual[actual.length - 1] : pts[0];
+    return `<svg class="spark" viewBox="0 0 120 28" aria-hidden="true">` +
+      (actual.length > 1 ? `<path d="${path(actual)}" fill="none" stroke="${CGD.teal}" stroke-width="1.6"/>` : "") +
+      (projected.length > 1 ? `<path d="${path(projected)}" fill="none" stroke="${CGD.tealGray}" stroke-width="1.6" stroke-dasharray="3 2"/>` : "") +
+      `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="2.2" fill="${CGD.teal}"/></svg>`;
   }
+  // Health spending per person by who pays, each year (WHO GHED via the World Bank)
+  function renderWhoPays(ci, c, ys) {
+    const yrs = ys.filter(y => ctxVal(ci, y, "che_pc_usd") != null);
+    const box = document.getElementById("cty-whopays");
+    if (yrs.length < 1) { box.hidden = true; return; }
+    box.hidden = false;
+    const parts = yrs.map(y => {
+      const che = ctxVal(ci, y, "che_pc_usd"), g = ctxVal(ci, y, "gghe_pc_usd") || 0, e = ctxVal(ci, y, "ext_health_pc_usd") || 0;
+      const o = che * (ctxVal(ci, y, "oop_che_pct") || 0) / 100;
+      return [g, e, o, Math.max(0, che - g - e - o)];
+    });
+    const names = ["Government", "External", "Out of pocket", "Other private"];
+    const colors = [CGD.darkTeal, CGD.gold, CGD.blue, CGD.lightBlue];
+    const traces = names.map((n, k) => ({ type: "bar", name: n, x: yrs, y: parts.map(p => p[k]),
+      marker: { color: colors[k], line: { color: "#FFFFFF", width: 1 } },
+      text: parts.map(p => "$" + p[k].toFixed(p[k] >= 100 ? 0 : 1)), textposition: "none",
+      hovertemplate: "%{x} · " + n + ": %{text} per person<extra></extra>" }));
+    const el = document.getElementById("cty-whopays-chart");
+    CHART_TITLE["cty-whopays-chart"] = `Who pays for health in ${c[1]}: health spending per person (current US dollars)`;
+    CHART_SOURCES["cty-whopays-chart"] = []; CHART_SI["cty-whopays-chart"] = null;
+    Plotly.react(el, traces, baseLayout({ barmode: "stack", xaxis: { tickmode: "array", tickvals: yrs, showgrid: false,
+        showline: true, linecolor: INK, linewidth: 1, fixedrange: true, tickangle: 0 },
+      yaxis: { showgrid: false, zeroline: false, tickprefix: "$", fixedrange: true },
+      legend: { orientation: "h", y: -0.2, x: 0 }, margin: { l: 56, r: 10, t: 10, b: 50 } }), PLOT_CONFIG);
+    const y = yrs[yrs.length - 1], ext = ctxVal(ci, y, "ext_health_che_pct"), oop = ctxVal(ci, y, "oop_che_pct");
+    document.getElementById("cty-whopays-text").textContent =
+      `Health spending per person, split by who pays.` +
+      (ext != null ? ` In ${y}, external sources financed ${ext.toFixed(0)}% of health spending in ${c[1]}` +
+        (oop != null ? `, and households paid ${oop.toFixed(0)}% out of pocket.` : ".") : "") +
+      ` "Other private" is voluntary insurance, NGOs and employers. Source: WHO Global Health Expenditure Database, via the World Bank.`;
+  }
+
   // Lay out each context section in balanced rows. Work out how many cards fit across, then
   // spread the section's cards evenly over the rows it needs (four cards where three fit become
   // two and two, not three and one); cards stretch so no row has a gap.
@@ -1135,8 +1376,10 @@
     const series = f => ys.map(y => ctxVal(ci, y, f));
     // Latest year in the selected range with a value
     const latest = f => { for (let k = ys.length - 1; k >= 0; k--) { const v = ctxVal(ci, ys[k], f); if (v != null) return [ys[k], v]; } return null; };
-    const flag = (f, y) => f === "population_un" && ctxVal(ci, y, "wpp_proj") === 1 ? " (UN projection)"
-      : ["gov_debt_gdp_pct", "gdp_growth_pct", "gdp_pc_usd"].includes(f) && ctxVal(ci, y, "weo_proj") === 1 ? " (IMF projection)" : "";
+    const WEO = ["gov_debt_gdp_pct", "gdp_growth_pct", "gdp_pc_usd", "inflation_pct", "gov_revenue_gdp_pct", "gov_spending_gdp_pct"];
+    const isProj = (f, y) => (f === "population_un" && ctxVal(ci, y, "wpp_proj") === 1) || (WEO.includes(f) && ctxVal(ci, y, "weo_proj") === 1);
+    const flag = (f, y) => !isProj(f, y) ? "" : f === "population_un" ? " (UN projection)" : " (IMF projection)";
+    const projOf = f => ys.map(y => isProj(f, y));
     const people = v => v >= 1e9 ? (v / 1e9).toFixed(2) + " billion" : v >= 1e6 ? (v / 1e6).toFixed(1) + " million" : Math.round(v).toLocaleString("en-US");
     const usd = v => "$" + (v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1));
     const p1 = v => v.toFixed(1) + "%";
@@ -1146,10 +1389,18 @@
     const card = (label, f, fmtv, unit, source) => {
       const l = latest(f); if (!l) return;
       add(`<div class="ctx-card"><div class="ctx-label">${label}</div><div class="ctx-value">${fmtv(l[1])}${unit ? ` <span class="ctx-unit">${unit}</span>` : ""}</div>` +
-        `<div class="ctx-meta">${l[0]}${flag(f, l[0])} · ${source}</div>${sparkline(series(f))}</div>`);
+        `<div class="ctx-meta">${l[0]}${flag(f, l[0])} · ${source}</div>${sparkline(series(f), projOf(f))}</div>`);
     };
     card("Population", "population_un", people, "", "UN WPP 2024");
+    card("Life expectancy at birth", "life_exp", v => v.toFixed(1), "years", "World Bank WDI");
+    card("Under-5 mortality", "u5mr", v => Math.round(v), "per 1,000 births", "World Bank WDI");
     card("GNI per person", "gni_pc_atlas_usd", usd, "", "World Bank, Atlas method");
+    grp = "economy";
+    card("GDP per person", "gdp_pc_usd", usd, "", "IMF WEO");
+    card("Real GDP growth", "gdp_growth_pct", p1, "", "IMF WEO");
+    card("Inflation", "inflation_pct", p1, "consumer prices", "IMF WEO");
+    card("Government revenue", "gov_revenue_gdp_pct", p1, "of GDP", "IMF WEO");
+    card("Government spending", "gov_spending_gdp_pct", p1, "of GDP", "IMF WEO");
     // Health spending per person, with its parts
     grp = "health";
     const che = latest("che_pc_usd");
@@ -1167,7 +1418,9 @@
         })() +
         `</div>${sparkline(series("che_pc_usd"))}</div>`);
     }
+    card("Health spending", "che_gdp_pct", p1, "of GDP", "WHO GHED");
     card("External share of health spending", "ext_health_che_pct", p1, "", "WHO GHED");
+    card("Out-of-pocket share of health spending", "oop_che_pct", p1, "", "WHO GHED");
     card("Health's share of government spending", "gghe_ge_pct", p1, "", "WHO GHED");
 
     // Health aid from these funders next to all external health spending recorded by WHO
@@ -1220,19 +1473,21 @@
     if (cards.length === 1 && d < 0) {
       box.innerHTML = `<p class="dim">The World Bank, IMF, WHO and UN don't publish these figures for ${esc(c[1])}.</p>`;
       document.getElementById("ctx-period").hidden = true;
+      document.getElementById("cty-whopays").hidden = true;
       document.querySelector('button[data-csv="context"]').hidden = true;
       return;
     }
     document.getElementById("ctx-period").hidden = false;
     document.querySelector('button[data-csv="context"]').hidden = false;
     // One labelled section per theme; a missing card only shortens its own section
-    const GROUPS = [["people", "Population and income"], ["health", "Health spending"], ["aid", "Health aid"], ["debt", "Debt"]];
+    const GROUPS = [["people", "Population and income"], ["economy", "Economy"], ["health", "Health spending"], ["aid", "Health aid"], ["debt", "Debt"]];
     box.innerHTML = GROUPS.map(([g, title]) => {
       const cs = cards.filter(x => x.g === g);
       return cs.length ? `<section class="ctx-group" aria-label="${title}"><h3 class="ctx-group-title">${title}</h3>` +
         `<div class="ctx-row">${cs.map(x => x.html.replace('<div class="ctx-card', `<div data-w="${x.w}" class="ctx-card`)).join("")}</div></section>` : "";
     }).join("");
     layoutContext();
+    renderWhoPays(ci, c, ys);
     // CSV: every context figure for this country and the selected years
     const fields = CF.filter(f => !f.endsWith("_proj"));
     setCSV("context", ["iso3", "country", "year", ...fields, "debt_risk_latest", "debt_list_as_of"],
@@ -1497,6 +1752,106 @@
       `sources_${span(o)}_${state.dollars}`);
   }
 
+  // ---- All donors, by source: Adrian's comparison and his "which source is most reliable?" tests ----
+  const AD_ALL = "All low and middle income";
+  const AD_NAME = { iati: "IATI", crs: "the OECD CRS", ihme: "IHME" };
+  function renderAllDonors() {
+    const box = document.getElementById("ad-block");
+    box.hidden = !S;
+    if (!S) return;
+    const m = S.meta, yrsCmp = span([Math.min(...m.overlap_years), Math.max(...m.overlap_years)]);
+    document.getElementById("ad-text").textContent =
+      `Every donor's health aid to low- and middle-income countries, not only the ${M.funders.length} funders above, as IATI, the OECD CRS and IHME record it, ` +
+      `with WHO's figure for all external health spending as a reference (dashed). Constant ${m.base_year} US dollars; the dollars and years settings don't apply. ` +
+      `Income groups use the World Bank ${m.classification} classification for every year. From Adrian's source comparison (compare_sources.R, built ${m.built}).`;
+    // One small chart per income group
+    const groups = Object.keys(S.groups);
+    const panels = document.getElementById("ad-panels");
+    if (panels.dataset.built !== "1") {
+      panels.innerHTML = groups.map((g, i) => `<div><h3>${esc(g)}</h3><div class="chart-sm" id="ad-chart-${i}" role="img" aria-label="Health aid to ${esc(g)} countries by source and year"></div></div>`).join("");
+      panels.dataset.built = "1";
+      const sel = document.getElementById("ad-group");
+      sel.innerHTML = Object.keys(S.metrics).map(g => `<option${g === "Low income" ? " selected" : ""}>${esc(g)}</option>`).join("");
+      sel.addEventListener("change", () => renderVerdict(sel.value));
+    }
+    groups.forEach((g, i) => {
+      const rows = S.groups[g], yrs = rows.map(r => r[0]);
+      const traces = AD_KEYS.map(([k, n], j) => ({ type: "scatter", mode: "lines", name: n, x: yrs, y: rows.map(r => r[j + 1]),
+        connectgaps: false, line: { color: SRC_COLORS[n], width: 3 }, showlegend: i === 0,
+        text: rows.map(r => r[j + 1] == null ? "" : fmt(r[j + 1] * 1e6)), hovertemplate: "%{x} · " + n + ": %{text}<extra></extra>" }))
+        .concat([{ type: "scatter", mode: "lines", name: "WHO: all external health spending", x: yrs, y: rows.map(r => r[4]),
+          connectgaps: false, line: { color: WHO_COLOR, width: 2, dash: "dash" }, showlegend: i === 0,
+          text: rows.map(r => r[4] == null ? "" : fmt(r[4] * 1e6)), hovertemplate: "%{x} · WHO external: %{text}<extra></extra>" }]);
+      const el = document.getElementById(`ad-chart-${i}`);
+      CHART_TITLE[el.id] = `${g}: health aid from all donors, by source (constant ${m.base_year} US dollars)`;
+      CHART_SOURCES[el.id] = M.sources; CHART_SI[el.id] = -1;
+      Plotly.react(el, traces, baseLayout({ xaxis: yearAxis(yrs, -1, true),
+        yaxis: { showgrid: false, zeroline: false, tickprefix: "$", ticksuffix: "m", tickformat: ",.0f", fixedrange: true, rangemode: "tozero" },
+        showlegend: false, margin: { l: 70, r: 10, t: 6, b: 34 } }), PLOT_CONFIG);
+    });
+    // A shared key under the panels' heading
+    if (!document.getElementById("ad-key")) {
+      const key = document.createElement("div");
+      key.id = "ad-key"; key.className = "legend-key";
+      key.innerHTML = AD_KEYS.map(([k, n]) => `<span><i style="background:${SRC_COLORS[n]}"></i>${n}</span>`).join("") +
+        `<span><i style="background:repeating-linear-gradient(90deg, ${WHO_COLOR} 0 4px, transparent 4px 7px)"></i>WHO: all external health spending</span>`;
+      panels.parentNode.insertBefore(key, panels);
+    }
+    renderVerdict(document.getElementById("ad-group").value || "Low income");
+    // Notes on what each source covers
+    document.getElementById("ad-notes").innerHTML =
+      `<details><summary>About the sources and method</summary><ul>` +
+      `<li><b>IATI (d-portal):</b> disbursements from every IATI publisher to each country in DAC sectors ${m.health_groups.join(", ")}, split by each activity's ` +
+      `country and sector percentages. Up to date, but reporting is voluntary and uneven, and money can be counted twice when a funder and the organization ` +
+      `implementing for it both publish.` + (m.iati_ibrd_adjusted && m.iati_ibrd_share ? ` World Bank IBRD lending, which the CRS and IHME leave out, is taken out: ` +
+      `${m.iati_ibrd_share[AD_ALL]}% of the IATI total for low- and middle-income countries.` : "") + `</li>` +
+      `<li><b>OECD CRS:</b> health disbursements reported by DAC members, multilaterals and some foundations; ODA and private development finance, excluding other official flows.</li>` +
+      `<li><b>IHME DAH:</b> development assistance for health from all sources, with transfers between channels removed to avoid double counting` +
+      (m.ihme_dropped_channels.length ? `; ${esc(m.ihme_dropped_channels.join(", ").replace("WB_IBRD", "World Bank IBRD"))} left out to match the aid definition` : "") + `.` +
+      (m.ihme_dropped_sources.length && m.ihme_dropped_share ? ` Private sources other than Gates (NGOs' own fundraising and corporate donations) are left out to match the CRS: ` +
+        `${m.ihme_dropped_share[AD_ALL]}% of IHME's total for low- and middle-income countries.` : "") + `</li>` +
+      `<li><b>WHO external health spending</b> (Global Health Expenditure Database): money from abroad recorded in each country's health accounts. ` +
+      `Not a measure of aid disbursements, but an independent check from the recipient's side.</li>` +
+      `<li>Agreement is measured over ${yrsCmp}, the years all three sources cover with final data, on country-years where both sources report. ` +
+      `The gap is the median absolute difference between two sources' country-year totals.</li></ul></details>`;
+  }
+  function renderVerdict(g) {
+    const m = S.metrics[g];
+    if (!m) return;
+    const yrs = span([Math.min(...S.meta.overlap_years), Math.max(...S.meta.overlap_years)]);
+    const grp = g === AD_ALL ? "low- and middle-income" : g.toLowerCase();
+    const cons = AD_KEYS.map(([k]) => [k, m.consistency[k]]).filter(x => x[1] != null).sort((a, b) => a[1] - b[1]);
+    const who = AD_KEYS.map(([k]) => [k, (m.pairs[k].ghed || {}).within25]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
+    let html = "";
+    if (cons.length) {
+      const best = cons[0][0];
+      html += `<p>Over ${yrs}, <b>${AD_NAME[best]}</b> agrees most closely with the other two sources for ${esc(grp)} countries: its country-year totals ` +
+        `differ from theirs by a median of ${cons[0][1]}%, against ${cons.slice(1).map(x => `${x[1]}% for ${AD_NAME[x[0]]}`).join(" and ")}.</p>`;
+      if (who.length) {
+        html += `<p>Against WHO's figure for external health spending, recorded by the countries themselves, <b>${AD_NAME[who[0][0]]}</b> is closest: ` +
+          `within 25% in ${who[0][1]}% of country-years, against ${who.slice(1).map(x => `${x[1]}% for ${AD_NAME[x[0]]}`).join(" and ")}.</p>`;
+        html += who[0][0] === best
+          ? `<p>On both tests, ${AD_NAME[best]} is the most reliable of the three for comparing total health aid across ${esc(grp)} countries.</p>`
+          : `<p>The two tests point to different sources, so treat country rankings with care and check large gaps against both.</p>`;
+      }
+    }
+    const cov = S.meta.coverage;
+    html += `<p>Latest year with data: IATI ${cov.iati[1]}, CRS ${cov.crs[1]}, IHME ${cov.ihme[1]}` +
+      (S.meta.ihme_prelim_years.length ? ` (${span([Math.min(...S.meta.ihme_prelim_years), Math.max(...S.meta.ihme_prelim_years)])} preliminary)` : "") + `, WHO ${cov.ghed[1]}.</p>`;
+    document.getElementById("ad-verdict").innerHTML = html;
+    const pc = v => v == null ? dash : v + "%";
+    document.getElementById("ad-table").innerHTML =
+      `<thead><tr><th>Source</th><th class="num">Countries</th><th class="num">Median gap to the other two</th>` +
+      `<th class="num">Within 25% of WHO external spending</th><th class="num">Total, relative to CRS</th><th class="num">Latest year</th></tr></thead><tbody>` +
+      AD_KEYS.map(([k, n]) => {
+        const p = m.pairs[k];
+        const vsCrs = k === "crs" ? dash : (p.crs && p.crs.ratio != null ? Math.round(p.crs.ratio * 100) + "%" : dash);
+        return `<tr><td><span class="swatch" style="background:${SRC_COLORS[n]}"></span>${n}</td><td class="num">${m.countries[k]}</td>` +
+          `<td class="num">${pc(m.consistency[k])}</td><td class="num">${pc((p.ghed || {}).within25)}</td><td class="num">${vsCrs}</td>` +
+          `<td class="num">${S.meta.coverage[k][1]}</td></tr>`;
+      }).join("") + "</tbody>";
+  }
+
   // Coverage grid: does each funder have health aid to any country, by source and year
   function renderGrid() {
     const has = M.sources.map(() => M.funders.map(() => allYears.map(() => 0)));
@@ -1672,7 +2027,7 @@
     if (state.tab === "income") renderIncome();
     else if (state.tab === "share") renderShare();
     else if (state.tab === "country") renderCountry();
-    else { renderSources(); renderGrid(); }
+    else { renderSources(); renderAllDonors(); renderGrid(); }
     writeHash();
     requestAnimationFrame(markScrollHints);
   }
@@ -1686,9 +2041,10 @@
     ctySel.value = state.country; ctyMode.value = state.ctyMode; ctyFunder.value = state.ctyFunder;
     shTarget.value = state.shTarget; shBasis.value = state.shBasis; shFocus.value = state.shFocus;
     ctyMeasure.value = state.perPerson ? "pp" : "total";
+    actFunder.value = state.actFunder;
   }
   // Once the page is hosted (for example on GitHub Pages), put its address here so copied links work for others
-  const PUBLISHED_URL = "";
+  const PUBLISHED_URL = "https://ainhoa-ph.github.io/health-aid-views/views.html";
   const copyBtn = document.getElementById("copy-link");
   copyBtn.addEventListener("click", () => {
     writeHash();
