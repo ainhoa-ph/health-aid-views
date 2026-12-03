@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does health aid go? Internal draft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- CGD's font is Sofia Pro, which is licensed and used where it's installed; Sofia Sans is a free fallback -->
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="views_data.js"></script>
+<style>
+  /* CGD style (CGD Branding Guide and Data Visualization Style Guide): Teal headings, Teal Black text,
+     the data-visualisation colour order, Sofia Pro */
+  :root {
+    --title: #0B4C5B;       /* CGD Teal: titles and headings */
+    --teal: #006970;        /* CGD Light Teal: first data colour; then, in order: */
+    --gold: #FFB52C;
+    --blue: #2D99B5;
+    --light-blue: #BFDEE0;
+    --light-gold: #FEE8BF;
+    --teal-gray: #85A5AD;
+    --ink: #1A272A;         /* CGD Teal Black */
+    --muted: #394649;       /* CGD Dark Gray: captions, section labels */
+    --rule: #D6E3E5;
+    --panel: #EFF6F7;
+    --paper: #FFFFFF;
+    --focus: #2D99B5;
+    --note: #FFF6E0;
+    --note-rule: #FFB52C;
+    --font: "Sofia Pro", "Sofia Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .table-scroll td:first-child { white-space: nowrap; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--font); font-size: 16px; line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 1600px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 48px); }
+
+  header { padding: 40px 0 8px; }
+  h1, h2, .country-head h2 { color: var(--title); }
+  h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); line-height: 1.15; font-weight: 700;
+       letter-spacing: -0.01em; margin: 0 0 10px; }
+  .lede { color: var(--muted); margin: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 28px;
+              margin: 24px 0 0; padding: 16px 18px; background: var(--panel); border-radius: 10px; }
+  .controls .coverage { flex: 1 1 260px; color: var(--muted); font-size: .85rem; margin: 0; }
+  fieldset.source { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  fieldset.source legend { font-size: .85rem; font-weight: 600; color: var(--muted); padding: 0; margin-bottom: 4px; }
+  .seg { display: inline-flex; border: 1px solid #A9C3C8; border-radius: 6px; overflow: hidden; background: var(--paper); }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; font-weight: 600;
+              font-size: .92rem; color: var(--muted); border-right: 1px solid #A9C3C8; }
+  .seg label:last-child span { border-right: 0; }
+  .seg i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .seg input:checked + span { color: var(--ink); background: #DCECEE; }
+  .seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+  fieldset.source[disabled] { opacity: .45; }
+
+  nav[role="tablist"] { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: 28px 0 0;
+                        overflow-x: auto; scrollbar-width: none; }
+  nav button {
+    font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0;
+    padding: 12px 16px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  }
+  nav button[aria-selected="true"] { color: var(--title); border-bottom-color: var(--title); }
+  button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  section[role="tabpanel"] { padding: 24px 0 48px; }
+  section[hidden] { display: none; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 24px; margin-bottom: 18px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; color: var(--muted); }
+  select {
+    font: inherit; color: var(--ink); background: var(--paper); border: 1px solid #A9C3C8;
+    border-radius: 6px; padding: 8px 10px; min-width: 200px;
+  }
+  select.narrow { min-width: 0; }
+  .years { display: flex; align-items: center; gap: 6px; }
+  .years span { color: var(--muted); font-weight: 400; }
+
+  .chart-lg { height: 440px; }
+  .chart-xl { height: 520px; }
+  .total-line { color: var(--muted); margin: 0 0 4px; }
+  .total-line b { color: var(--ink); }
+
+  .note { font-weight: 300; background: var(--note); border-left: 3px solid var(--note-rule); border-radius: 0 8px 8px 0;
+          padding: 10px 14px; margin: 0 0 16px; font-size: .92rem; }
+  .note[hidden] { display: none; }
+
+  h2.section { font-size: 1.15rem; margin: 32px 0 8px; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: .85rem; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td .share { color: var(--muted); font-size: .82rem; margin-left: 6px; }
+  tr.total td { font-weight: 700; border-top: 2px solid var(--rule); }
+  tr.selected td { background: #E3F0F2; }
+  .table-scroll th:first-child, .table-scroll td:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
+  .table-scroll tr.selected td:first-child { background: #E3F0F2; }
+  /* When a table is wider than the screen: a shadow on the fixed first column, and a hint above */
+  .table-scroll.overflows th:first-child, .table-scroll.overflows td:first-child { box-shadow: 6px 0 6px -6px rgba(26, 39, 42, .45); }
+  .scroll-hint { display: none; margin: 0 0 4px; text-align: right; font-size: .8rem; font-style: italic; font-weight: 300; color: var(--muted); }
+  .scroll-hint.show { display: block; }
+  .note span + span::before { content: " "; }
+  .note ul { margin: 0; padding-left: 18px; }
+  .note li { margin: 2px 0; }
+  .note details summary { cursor: pointer; }
+  .note details ul { margin-top: 4px; }
+  .period { color: var(--muted); margin: 0 0 12px; font-size: .92rem; }
+  .footnote { color: var(--muted); font-size: .82rem; font-style: italic; font-weight: 300; margin: 8px 0 0; }
+  col.current { background: #F3F9FA; }
+  th.group { text-align: center; border-bottom: 0; padding-bottom: 0; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
+  .dim { color: var(--muted); }
+
+  .ctx-head { margin-top: 18px; }
+  .ctx-grid { margin: 0 0 22px; }
+  .ctx-group { margin: 0 0 16px; }
+  .ctx-group-title { font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+                     color: var(--muted); margin: 0 0 6px; }
+  .ctx-row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .ctx-card { background: var(--panel); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column;
+              gap: 2px; min-width: 0; flex: 1 1 220px; }
+  .ctx-label { font-size: .85rem; font-weight: 500; color: var(--title); }
+  .ctx-value { font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+  .ctx-unit { font-size: .85rem; font-weight: 400; color: var(--muted); }
+  .ctx-meta { font-size: .8rem; font-weight: 300; font-style: italic; color: var(--muted); }
+  .ctx-parts { font-size: .85rem; color: var(--ink); }
+  .ctx-compare { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+  .ctx-compare > div { display: flex; flex-direction: column; }
+  svg.spark { width: 120px; height: 28px; margin-top: 4px; }
+  .country-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+                  gap: 12px 24px; margin: 4px 0 14px; }
+  .country-name { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
+  .country-head h2 { font-size: 1.6rem; margin: 0; }
+  .flag { width: 44px; height: 33px; border-radius: 3px; flex: none; object-fit: cover;
+          box-shadow: 0 0 0 1px rgba(27, 37, 51, .15); }
+  .globe { width: 150px; height: 150px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: .92rem; }
+  .tags b { color: var(--ink); font-weight: 600; }
+  .empty { background: var(--panel); border-radius: 10px; padding: 28px; color: var(--muted); }
+
+  details.why { margin: 20px 0 0; font-size: .92rem; }
+  details.why summary { cursor: pointer; font-weight: 600; }
+  details.why ul { margin: 8px 0 0; padding-left: 20px; color: var(--ink); }
+  details.why li { margin-bottom: 6px; }
+
+  footer { border-top: 1px solid var(--rule); padding: 20px 0 40px; color: var(--muted); font-size: .85rem; }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 860px) {
+    select { min-width: 0; width: 100%; }
+    label.field { flex: 1 1 100%; }
+    .controls { padding: 14px 12px; }
+    .seg span { padding: 8px 10px; }
+    .globe { width: 104px; height: 104px; }
+    nav button { padding: 12px 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* Section headings with a download button */
+  .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+                  gap: 6px 16px; margin: 32px 0 8px; }
+  .section-head h2.section { margin: 0; }
+  button.dl { font: inherit; font-size: .85rem; font-weight: 600; color: var(--ink); background: var(--paper);
+              border: 1px solid #A9C3C8; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button.dl:hover { background: var(--panel); }
+
+  /* Coverage grid */
+  .grid-wrap { margin: 8px 0 0; position: relative; }
+  table.grid td.cell { position: relative; }
+  .grid-wrap h3 { font-size: 1rem; margin: 18px 0 6px; display: flex; align-items: center; gap: 8px; }
+  table.grid { width: auto; border-collapse: separate; border-spacing: 3px; font-size: .82rem; }
+  table.grid th, table.grid td { border: 0; padding: 0; }
+  table.grid th { font-weight: 600; color: var(--muted); padding: 0 4px; text-align: center; }
+  table.grid th:first-child, table.grid td:first-child { text-align: left; padding-right: 10px; white-space: nowrap;
+                                                          position: sticky; left: 0; background: var(--paper); }
+  table.grid td.cell { width: 30px; height: 18px; border-radius: 3px; }
+  table.grid td.out { background: radial-gradient(#A9C3C8 1px, #FFFFFF 1.3px) 0 0 / 5px 5px; }
+  table.grid td.none { background: #E3ECEE; color: #7E979D; text-align: center; font-size: .7rem; line-height: 18px; }
+  table.grid th[scope="row"] { font-weight: 400; color: var(--ink); text-align: left; }
+  .narrow-only { display: none; }
+  @media (max-width: 860px) { .narrow-only { display: inline; } }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+             clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .grid-key { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: .85rem; margin: 6px 0 0; }
+  .grid-key i { display: inline-block; width: 16px; height: 12px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Where does health aid go?</h1>
+    <p class="lede">Health aid from <span id="lede-funders">11</span> funders by recipient country, income group and year,
+      <span id="lede-years">2015–2026</span>, drawn from IATI, the OECD CRS and IHME. Internal draft: see the data dictionary
+      for definitions, known gaps and how the sources differ.</p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Settings for all views">
+    <fieldset class="source" id="source-set">
+      <legend>Source</legend>
+      <div class="seg" id="source-seg"></div>
+    </fieldset>
+    <label class="field">Dollars
+      <select id="dollars" class="narrow">
+        <option value="con">Constant 2023 US$</option>
+        <option value="cur">Current US$</option>
+        <option value="ppp">Current international $ (PPP, provisional)</option>
+      </select>
+    </label>
+    <label class="field">Years
+      <span class="years">
+        <select id="year-from" class="narrow" aria-label="From year"></select>
+        <span>to</span>
+        <select id="year-to" class="narrow" aria-label="To year"></select>
+      </span>
+    </label>
+    <p class="coverage" id="coverage"></p>
+    <button class="dl" id="copy-link" type="button">Copy link to this view</button>
+  </div>
+
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" id="tab-income" aria-controls="panel-income" aria-selected="true">By income group</button>
+    <button role="tab" id="tab-share" aria-controls="panel-share" aria-selected="false" tabindex="-1">Share over time</button>
+    <button role="tab" id="tab-country" aria-controls="panel-country" aria-selected="false" tabindex="-1">By country</button>
+    <button role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">Compare sources</button>
+  </nav>
+
+  <section role="tabpanel" id="panel-income" aria-labelledby="tab-income" tabindex="0">
+    <div class="toolbar">
+      <label class="field">Funder <select id="inc-funder"></select></label>
+      <label class="field" id="inc-agency-field" hidden>Agency <select id="inc-agency"></select></label>
+      <label class="field">Group by
+        <select id="inc-groupby" class="narrow">
+          <option value="income">Income group</option>
+          <option value="lending">World Bank lending group</option>
+          <option value="fcv">Fragile and conflict-affected status</option>
+          <option value="debt">Risk of debt distress</option>
+        </select>
+      </label>
+      <label class="field">Classification
+        <select id="inc-basis" class="narrow">
+          <option value="then">When the money was disbursed</option>
+          <option value="now">Today (FY27)</option>
+        </select>
+      </label>
+    </div>
+    <p class="note" id="inc-note" hidden></p>
+    <p class="total-line" id="inc-total"></p>
+    <div id="inc-chart" class="chart-lg" role="img" aria-label="Health aid by year, stacked by group"></div>
+    <p class="empty" id="inc-empty" hidden></p>
+    <div class="section-head">
+      <h2 class="section" id="inc-table-title">Total by funder and group</h2>
+      <button class="dl" data-csv="income">Download CSV</button>
+    </div>
+    <div class="table-scroll"><table id="inc-table"></table></div>
+    <div class="section-head">
+      <h2 class="section" id="top-title">Top 20 recipients</h2>
+      <button class="dl" data-csv="recipients">Download CSV (all recipients)</button>
+    </div>
+    <div class="table-scroll"><table id="top-table"></table></div>
+  </section>
+
+  <section role="tabpanel" id="panel-share" aria-labelledby="tab-share" tabindex="0" hidden>
+    <div class="toolbar">
+      <label class="field">Share going to
+        <select id="sh-target" class="narrow">
+          <option value="low">Low-income countries</option>
+          <option value="ida">IDA-only countries</option>
+          <option value="lowlmic">Low- and lower-middle-income countries</option>
+          <option value="fcv">Fragile and conflict-affected countries</option>
+          <option value="debt">Countries in or at high risk of debt distress</option>
+        </select>
+      </label>
+      <label class="field">Classification
+        <select id="sh-basis" class="narrow">
+          <option value="then">When the money was disbursed</option>
+          <option value="now">Today (FY27)</option>
+        </select>
+      </label>
+      <label class="field">Highlight funder <select id="sh-focus" class="narrow"></select></label>
+    </div>
+    <p class="note" id="sh-note" hidden></p>
+    <p class="period" id="sh-lede"></p>
+    <div id="sh-chart" class="chart-lg" role="img" aria-label="Share of each funder's health aid going to the chosen group, by year"></div>
+    <p class="empty" id="sh-empty" hidden></p>
+    <div class="section-head">
+      <h2 class="section" id="sh-table-title">Share over the period, by funder</h2>
+      <button class="dl" data-csv="share">Download CSV</button>
+    </div>
+    <div class="table-scroll"><table id="sh-table"></table></div>
+  </section>
+
+  <section role="tabpanel" id="panel-country" aria-labelledby="tab-country" tabindex="0" hidden>
+    <div class="toolbar">
+      <label class="field">Country <select id="cty-select"></select></label>
+      <label class="field">Show
+        <select id="cty-mode" class="narrow">
+          <option value="funders">Each funder, in the selected source</option>
+          <option value="sources">All three sources, for one funder or all</option>
+        </select>
+      </label>
+      <label class="field" id="cty-funder-field" hidden>Funder <select id="cty-funder"></select></label>
+      <label class="field">Measure
+        <select id="cty-measure" class="narrow">
+          <option value="total">Total</option>
+          <option value="pp">Per person</option>
+        </select>
+      </label>
+    </div>
+    <div class="country-head" id="cty-head"></div>
+    <div class="section-head ctx-head">
+      <h2 class="section">Country context</h2>
+      <button class="dl" data-csv="context">Download CSV</button>
+    </div>
+    <p class="period" id="ctx-period">Latest figure within the selected years, with the trend across them. Health spending is from WHO's
+      Global Health Expenditure Database, income and debt from the World Bank and IMF, and population from the UN.</p>
+    <div class="ctx-grid" id="cty-context"></div>
+    <div class="section-head">
+      <h2 class="section" id="cty-chart-title">Health aid over time</h2>
+    </div>
+    <p class="note" id="cty-note" hidden></p>
+    <div id="cty-chart" class="chart-lg" role="img" aria-label="Health aid to the selected country by year"></div>
+    <p class="empty" id="cty-empty" hidden></p>
+    <div class="section-head">
+      <h2 class="section" id="cty-table-title">Total by funder, in each source</h2>
+      <button class="dl" data-csv="country">Download CSV</button>
+    </div>
+    <p class="period" id="cty-table-period"></p>
+    <div class="table-scroll"><table id="cty-table"></table></div>
+  </section>
+
+  <section role="tabpanel" id="panel-sources" aria-labelledby="tab-sources" tabindex="0" hidden>
+    <p class="note">This view shows all three sources side by side, so the source setting above doesn't apply. The sources
+      are never added together.</p>
+    <p class="period" id="src-period"></p>
+    <p class="note" id="src-note" hidden></p>
+    <div id="src-chart" class="chart-xl" role="img" aria-label="Each funder's health aid to countries, by source"></div>
+    <p class="empty" id="src-empty" hidden></p>
+    <div class="section-head">
+      <h2 class="section">Totals by funder and source</h2>
+      <button class="dl" data-csv="sources">Download CSV</button>
+    </div>
+    <div class="table-scroll"><table id="src-table"></table></div>
+    <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA, because d-portal's
+      country totals don't return regional money; "n/a" marks the funders without it.</p>
+
+    <div class="section-head">
+      <h2 class="section">Which funders report to each source, by year</h2>
+    </div>
+    <p class="period">Each source has its own colour. A filled cell means the funder has health aid to at least one country
+      in that source and year. Full colour is a typical year for that funder in that source; the paler the cell, the further
+      below its typical (median) year, so thin years stand out. Use it to check whether a change over time is real or a funder
+      starting or stopping reporting. Shading compares a funder only with itself, not with other
+      funders or sources. On a computer, hover over a cell for the amount.
+      <span class="narrow-only">Scroll sideways to see every year.</span></p>
+    <div class="grid-key" id="grid-key"></div>
+    <div class="grid-wrap table-scroll" id="grid"></div>
+
+    <details class="why">
+      <summary>Why the sources differ</summary>
+      <ul>
+        <li><b>Bilateral donors look smaller in IHME,</b> because IHME records money under the organization that spends
+          it, such as an NGO or a UN agency.</li>
+        <li><b>UN agencies look small in the CRS.</b> They report to the CRS mainly what they spend from their own core
+          budgets; earmarked money they receive is reported by the donor that provided it.</li>
+        <li><b>IATI can count earmarked money twice,</b> once as the donor's disbursement to an agency and again as that
+          agency's expenditure.</li>
+        <li><b>Money outside country totals</b> is regional, global or "developing countries, unspecified". IATI returns
+          almost none of it except for the US and IDA, so its column is mostly blank.</li>
+        <li><b>Coverage differs by year:</b> IHME's country-level data end in 2023, the CRS in 2024, and IATI's latest year
+          is partial.</li>
+      </ul>
+    </details>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+(function () {
+  const V = window.VIEWS;
+  if (!V) {
+    document.querySelector(".wrap").insertAdjacentHTML("beforeend",
+      '<p class="empty">The data file views_data.js is missing. Run build_views_data.R, then reload this page.</p>');
+    return;
+  }
+  const M = V.meta;
+  const ROWS = V.rows;          // [source, funder, agency, country, year, current, constant, income_then, lending_then]
+  const OUT = V.outside;        // [source, funder, year, current, constant]
+  const C = V.countries;        // [iso3, name, income_now, lending_now, fcv_now]
+  const COV = M.coverage;       // {IATI: [from, to], CRS: [...], IHME: [...]}
+  // ROWS also hold fragile status at the time (9) and IHME's preliminary flag (10); index 11, added
+  // below, is the value in current international dollars (PPP)
+
+  // Country context by year: GHED health spending, population, GNI, debt, WEO, PPP factor
+  const CF = M.ctx_fields || [];
+  const CTX = new Map();
+  (V.context || []).forEach(r => CTX.set(r[0] * 10000 + r[1], r));
+  const ctxVal = (c, y, f) => { const r = CTX.get(c * 10000 + y), i = CF.indexOf(f); return r && i >= 0 ? r[i + 2] : null; };
+  const pop = (c, y) => ctxVal(c, y, "population_un") ?? ctxVal(c, y, "population");
+  for (const r of ROWS) { const p = ctxVal(r[3], r[4], "ppp_factor"); r[11] = p != null ? Math.round(r[5] * p) : null; }
+  // Years IHME marks as preliminary
+  const IHME_PRELIM = [...new Set(ROWS.filter(r => r[0] === 2 && r[10] === 1).map(r => r[4]))].sort();
+
+  // Two-letter code (for the flag) and an approximate centre point (to turn the globe)
+  // for each country, from the mledoze/countries dataset
+  const GEO = {"ABW":["aw",-70.0,12.5],"AFG":["af",65,33],"AGO":["ao",18.5,-12.5],"AIA":["ai",-63.2,18.2],"ALA":["ax",19.9,60.1],"ALB":["al",20,41],"AND":["ad",1.5,42.5],"ARE":["ae",54,24],"ARG":["ar",-64,-34],"ARM":["am",45,40],"ASM":["as",-170,-14.3],"ATA":["aq",0,-90],"ATF":["tf",69.2,-49.2],"ATG":["ag",-61.8,17.1],"AUS":["au",133,-27],"AUT":["at",13.3,47.3],"AZE":["az",47.5,40.5],"BDI":["bi",30,-3.5],"BEL":["be",4,50.8],"BEN":["bj",2.2,9.5],"BFA":["bf",-2,13],"BGD":["bd",90,24],"BGR":["bg",25,43],"BHR":["bh",50.5,26],"BHS":["bs",-76,24.2],"BIH":["ba",18,44],"BLM":["bl",-63.4,18.5],"SHN":["sh",-5.7,-15.9],"BLR":["by",28,53],"BLZ":["bz",-88.8,17.2],"BMU":["bm",-64.8,32.3],"BOL":["bo",-65,-17],"BES":["bq",-68.2,12.2],"BRA":["br",-55,-10],"BRB":["bb",-59.5,13.2],"BRN":["bn",114.7,4.5],"BTN":["bt",90.5,27.5],"BVT":["bv",3.4,-54.4],"BWA":["bw",24,-22],"CAF":["cf",21,7],"CAN":["ca",-95,60],"CCK":["cc",96.8,-12.5],"CHE":["ch",8,47],"CHL":["cl",-71,-30],"CHN":["cn",105,35],"CIV":["ci",-5,8],"CMR":["cm",12,6],"COD":["cd",25,0],"COG":["cg",15,-1],"COK":["ck",-159.8,-21.2],"COL":["co",-72,4],"COM":["km",44.2,-12.2],"CPV":["cv",-24,16],"CRI":["cr",-84,10],"CUB":["cu",-80,21.5],"CUW":["cw",-68.9,12.1],"CXR":["cx",105.7,-10.5],"CYM":["ky",-80.5,19.5],"CYP":["cy",33,35],"CZE":["cz",15.5,49.8],"DEU":["de",9,51],"DJI":["dj",43,11.5],"DMA":["dm",-61.3,15.4],"DNK":["dk",10,56],"DOM":["do",-70.7,19],"DZA":["dz",3,28],"ECU":["ec",-77.5,-2],"EGY":["eg",30,27],"ERI":["er",39,15],"ESH":["eh",-13,24.5],"ESP":["es",-4,40],"EST":["ee",26,59],"ETH":["et",38,8],"FIN":["fi",26,64],"FJI":["fj",175,-18],"FLK":["fk",-59,-51.8],"FRA":["fr",2,46],"FRO":["fo",-7,62],"FSM":["fm",158.2,6.9],"GAB":["ga",11.8,-1],"GBR":["gb",-2,54],"GEO":["ge",43.5,42],"GGY":["gg",-2.6,49.5],"GHA":["gh",-2,8],"GIB":["gi",-5.3,36.1],"GIN":["gn",-10,11],"GLP":["gp",-61.6,16.2],"GMB":["gm",-16.6,13.5],"GNB":["gw",-15,12],"GNQ":["gq",10,2],"GRC":["gr",22,39],"GRD":["gd",-61.7,12.1],"GRL":["gl",-40,72],"GTM":["gt",-90.2,15.5],"GUF":["gf",-53,4],"GUM":["gu",144.8,13.5],"GUY":["gy",-59,5],"HKG":["hk",114.2,22.3],"HMD":["hm",72.5,-53.1],"HND":["hn",-86.5,15],"HRV":["hr",15.5,45.2],"HTI":["ht",-72.4,19],"HUN":["hu",20,47],"IDN":["id",120,-5],"IMN":["im",-4.5,54.2],"IND":["in",77,20],"IOT":["io",71.5,-6],"IRL":["ie",-8,53],"IRN":["ir",53,32],"IRQ":["iq",44,33],"ISL":["is",-18,65],"ISR":["il",35.1,31.5],"ITA":["it",12.8,42.8],"JAM":["jm",-77.5,18.2],"JEY":["je",-2.2,49.2],"JOR":["jo",36,31],"JPN":["jp",138,36],"KAZ":["kz",68,48],"KEN":["ke",38,1],"KGZ":["kg",75,41],"KHM":["kh",105,13],"KIR":["ki",173,1.4],"KNA":["kn",-62.8,17.3],"KOR":["kr",127.5,37],"XKX":["xk",21.2,42.7],"KWT":["kw",45.8,29.5],"LAO":["la",105,18],"LBN":["lb",35.8,33.8],"LBR":["lr",-9.5,6.5],"LBY":["ly",17,25],"LCA":["lc",-61.0,13.9],"LIE":["li",9.5,47.3],"LKA":["lk",81,7],"LSO":["ls",28.5,-29.5],"LTU":["lt",24,56],"LUX":["lu",6.2,49.8],"LVA":["lv",25,57],"MAC":["mo",113.5,22.2],"MAF":["mf",-64.0,18.1],"MAR":["ma",-5,32],"MCO":["mc",7.4,43.7],"MDA":["md",29,47],"MDG":["mg",47,-20],"MDV":["mv",73,3.2],"MEX":["mx",-102,23],"MHL":["mh",168,9],"MKD":["mk",22,41.8],"MLI":["ml",-4,17],"MLT":["mt",14.6,35.8],"MMR":["mm",98,22],"MNE":["me",19.3,42.5],"MNG":["mn",105,46],"MNP":["mp",145.8,15.2],"MOZ":["mz",35,-18.2],"MRT":["mr",-12,20],"MSR":["ms",-62.2,16.8],"MTQ":["mq",-61,14.7],"MUS":["mu",57.5,-20.3],"MWI":["mw",34,-13.5],"MYS":["my",112.5,2.5],"MYT":["yt",45.2,-12.8],"NAM":["na",17,-22],"NCL":["nc",165.5,-21.5],"NER":["ne",8,16],"NFK":["nf",167.9,-29.0],"NGA":["ng",8,10],"NIC":["ni",-85,13],"NIU":["nu",-169.9,-19.0],"NLD":["nl",5.8,52.5],"NOR":["no",10,62],"NPL":["np",84,28],"NRU":["nr",166.9,-0.5],"NZL":["nz",174,-41],"OMN":["om",57,21],"PAK":["pk",70,30],"PAN":["pa",-80,9],"PCN":["pn",-130.1,-25.1],"PER":["pe",-76,-10],"PHL":["ph",122,13],"PLW":["pw",134.5,7.5],"PNG":["pg",147,-6],"POL":["pl",20,52],"PRI":["pr",-66.5,18.2],"PRK":["kp",127,40],"PRT":["pt",-8,39.5],"PRY":["py",-58,-23],"PSE":["ps",35.2,31.9],"PYF":["pf",-140,-15],"QAT":["qa",51.2,25.5],"REU":["re",55.5,-21.1],"ROU":["ro",25,46],"RUS":["ru",100,60],"RWA":["rw",30,-2],"SAU":["sa",45,25],"SDN":["sd",30,15],"SEN":["sn",-14,14],"SGP":["sg",103.8,1.4],"SGS":["gs",-37,-54.5],"SJM":["sj",20,78],"SLB":["sb",159,-8],"SLE":["sl",-11.5,8.5],"SLV":["sv",-88.9,13.8],"SMR":["sm",12.4,43.8],"SOM":["so",49,10],"SPM":["pm",-56.3,46.8],"SRB":["rs",21,44],"SSD":["ss",30,7],"STP":["st",7,1],"SUR":["sr",-56,4],"SVK":["sk",19.5,48.7],"SVN":["si",14.8,46.1],"SWE":["se",15,62],"SWZ":["sz",31.5,-26.5],"SXM":["sx",-63.0,18.0],"SYC":["sc",55.7,-4.6],"SYR":["sy",38,35],"TCA":["tc",-71.6,21.8],"TCD":["td",19,15],"TGO":["tg",1.2,8],"THA":["th",100,15],"TJK":["tj",71,39],"TKL":["tk",-172,-9],"TKM":["tm",60,40],"TLS":["tl",125.9,-8.8],"TON":["to",-175,-20],"TTO":["tt",-61,11],"TUN":["tn",9,34],"TUR":["tr",35,39],"TUV":["tv",178,-8],"TWN":["tw",121,23.5],"TZA":["tz",35,-6],"UGA":["ug",32,1],"UKR":["ua",32,49],"UMI":["um",166.6,19.3],"URY":["uy",-56,-33],"USA":["us",-97,38],"UZB":["uz",64,41],"VAT":["va",12.4,41.9],"VCT":["vc",-61.2,13.2],"VEN":["ve",-66,8],"VGB":["vg",-64.6,18.4],"VIR":["vi",-64.9,18.4],"VNM":["vn",107.8,16.2],"VUT":["vu",167,-16],"WLF":["wf",-176.2,-13.3],"WSM":["ws",-172.3,-13.6],"YEM":["ye",48,15],"ZAF":["za",24,-29],"ZMB":["zm",30,-15],"ZWE":["zw",30,-20]};
+  const FLAG_URL = "https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/flags/4x3/";
+
+  // CGD palette, in CGD's order: teal, gold, blue, light blue, light gold, teal gray
+  const CGD = { teal: "#006970", gold: "#FFB52C", blue: "#2D99B5", lightBlue: "#BFDEE0", lightGold: "#FEE8BF", tealGray: "#85A5AD",
+                darkTeal: "#0B4C5B", darkGray: "#394649", lightGray: "#DFE0E2", red: "#D15553", green: "#00896C" };
+  const INK = "#1A272A";     // CGD Teal Black: axis data, notes, axis lines
+  const FONT = '"Sofia Pro", "Sofia Sans", system-ui, sans-serif';
+  // The three sources take CGD's first three data colours; no funder uses them, so an IATI bar never reads as one funder's money
+  const SRC_COLORS = { IATI: CGD.teal, CRS: CGD.gold, IHME: CGD.blue };
+  // Spread so that neighbouring hues stay apart under common colour blindness
+  // Funders need eleven colours that stay clear of the three source colours, of the Teal Black "All funders"
+  // line and of each other, including for common colour blindness. CGD's palette has too few, so CGD Red,
+  // and Teal Gray are joined by one hue family per funder
+  const FUNDER_COLORS = {
+    "United States": CGD.red, "Global Fund": "#1F3A68", "IDA": "#9A6324", "Gavi": "#11A579",
+    "UNICEF": "#80BA5A", "WHO": "#9467BD", "UNAIDS": "#CF1C90", "United Kingdom": "#E68310",
+    "France": "#808000", "Australia": "#C2B280", "Luxembourg": CGD.tealGray
+  };
+  // Income and lending groups are ordered, so they run on a scale from CGD teal (poorest) to light blue;
+  // "Not classified" stands apart in CGD gold
+  // Ordered groups follow CGD's sequential order, darkest for the poorest: Teal, Light Teal, Blue, Light Blue
+  const GROUP_COLORS = [CGD.darkTeal, CGD.teal, CGD.blue, CGD.lightBlue];   // low, lower-middle, upper-middle, high
+  const NOT_CLASSIFIED = CGD.tealGray;
+
+  // Known reporting gaps, from the data dictionary
+  const GAPS = {
+    IATI: [
+      { f: "WHO", from: 2015, to: 2019, text: "WHO reports little to IATI before 2020, so part of the rise in 2020 is WHO starting to report" },
+      { f: "Australia", from: 2021, to: 2022, text: "Australia has no IATI data for 2021–22" },
+      { f: "France", from: 2015, to: 2017, text: "France (AFD) reports nothing to IATI before 2018" },
+      { f: "UNAIDS", from: 2016, to: 2016, text: "UNAIDS has no IATI data for 2016" }
+    ],
+    CRS: [
+      { f: "UNAIDS", from: 2020, to: 2021, text: "UNAIDS has no CRS data for 2020–21" }
+    ],
+    IHME: []
+  };
+  const COVAX_FUNDERS = ["Gavi", "Global Fund", "IDA"];
+  const partialYear = COV.IATI ? COV.IATI[1] : null;
+
+  const KENYA = C.findIndex(c => c[0] === "KEN");
+  const DEFAULTS = { source: 0, dollars: "con", from: 2015, to: 2023,
+                     funder: "all", groupby: "income", basis: "then", country: KENYA >= 0 ? KENYA : 0, tab: "income",
+                     ctyMode: "funders", ctyFunder: "all", shTarget: "low", shBasis: "then", shFocus: "none",
+                     agency: "all", perPerson: false };
+  const state = Object.assign({}, DEFAULTS);
+  const allYears = [];
+  Object.values(COV).forEach(([a, b]) => { for (let y = a; y <= b; y++) if (!allYears.includes(y)) allYears.push(y); });
+  allYears.sort();
+
+  // Settings are kept in the address after "#", so a link opens the same view
+  const TABS = ["income", "share", "country", "sources"];
+  // Anything missing from the address falls back to the defaults; years are kept within the data
+  function readHash() {
+    Object.assign(state, DEFAULTS);
+    const p = new URLSearchParams(location.hash.slice(1));
+    const pick = (k, ok) => { const v = p.get(k); return v != null && ok(v) ? v : null; };
+    const clampYear = y => Math.min(allYears[allYears.length - 1], Math.max(allYears[0], y));
+    let v;
+    if ((v = pick("tab", x => TABS.includes(x)))) state.tab = v;
+    if ((v = pick("src", x => M.sources.includes(x.toUpperCase())))) state.source = M.sources.indexOf(v.toUpperCase());
+    if ((v = pick("usd", x => ["con", "cur", "ppp"].includes(x)))) state.dollars = v;
+    if ((v = pick("from", x => /^\d{4}$/.test(x)))) state.from = clampYear(+v);
+    if ((v = pick("to", x => /^\d{4}$/.test(x)))) state.to = clampYear(+v);
+    if (state.from > state.to) [state.from, state.to] = [state.to, state.from];
+    if ((v = pick("f", x => x === "all" || M.funders.includes(x)))) state.funder = v === "all" ? "all" : String(M.funders.indexOf(v));
+    if ((v = pick("g", x => ["income", "lending", "fcv", "debt"].includes(x)))) state.groupby = v;
+    if ((v = pick("ag", x => M.agencies.includes(x)))) state.agency = String(M.agencies.indexOf(v));
+    if ((v = pick("pp", x => x === "1" || x === "0"))) state.perPerson = v === "1";
+    if ((v = pick("b", x => x === "then" || x === "now"))) state.basis = v;
+    if ((v = pick("c", x => C.some(c => c[0] === x)))) state.country = C.findIndex(c => c[0] === v);
+    if ((v = pick("cm", x => x === "funders" || x === "sources"))) state.ctyMode = v;
+    if ((v = pick("cf", x => x === "all" || M.funders.includes(x)))) state.ctyFunder = v === "all" ? "all" : M.funders.indexOf(v);
+    if ((v = pick("st", x => ["low", "ida", "lowlmic", "fcv", "debt"].includes(x)))) state.shTarget = v;
+    if ((v = pick("sb", x => x === "then" || x === "now"))) state.shBasis = v;
+    if ((v = pick("sf", x => x === "none" || M.funders.includes(x)))) state.shFocus = v === "none" ? "none" : M.funders.indexOf(v);
+  }
+  function writeHash() {
+    const p = new URLSearchParams({
+      tab: state.tab, src: M.sources[state.source], usd: state.dollars, from: state.from, to: state.to,
+      f: state.funder === "all" ? "all" : M.funders[+state.funder], g: state.groupby, b: state.basis,
+      c: C[state.country] ? C[state.country][0] : "", cm: state.ctyMode,
+      cf: state.ctyFunder === "all" ? "all" : M.funders[state.ctyFunder],
+      st: state.shTarget, sb: state.shBasis, sf: state.shFocus === "none" ? "none" : M.funders[state.shFocus],
+      ag: state.agency === "all" ? "all" : M.agencies[+state.agency], pp: state.perPerson ? "1" : "0" });
+    try { history.replaceState(null, "", "#" + p.toString()); } catch (e) { /* some browsers block this for local files */ }
+  }
+
+  // CSV downloads: each view stores the rows behind its table
+  const CSV = {};
+  const slug = t => String(t).replace(/–/g, "-").replace(/[^A-Za-z0-9_.-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+  function setCSV(key, header, rows, name) { CSV[key] = { header, rows, name: slug(name) }; }
+  function csvText({ header, rows }) {
+    const q = v => { const t = v == null ? "" : String(v).replace(/–/g, "-"); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    // The byte-order mark makes Excel read the file as UTF-8 (accented country names)
+    return "\uFEFF" + [header, ...rows].map(r => r.map(q).join(",")).join("\n");
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button.dl");
+    if (!b || !CSV[b.dataset.csv]) return;
+    const blob = new Blob([csvText(CSV[b.dataset.csv])], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = CSV[b.dataset.csv].name + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  const dollarsKey = () => ({ con: "usd_constant_" + M.base_year, cur: "usd_current", ppp: "int_dollars_ppp_current" })[state.dollars];
+
+  // ---- Helpers ------------------------------------------------------------------
+  function fmt(v) {
+    if (v == null || isNaN(v)) return "";
+    const a = Math.abs(v), s = v < 0 ? "-" : "";
+    if (a >= 1e9) return s + "$" + (a / 1e9).toFixed(a >= 1e11 ? 0 : 1) + "bn";
+    if (a >= 1e6) return s + "$" + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "m";
+    if (a >= 1e3) return s + "$" + Math.round(a / 1e3) + "k";
+    if (a === 0) return "$0";
+    return s + "$" + Math.round(a);
+  }
+  const fmtPP = v => v == null || isNaN(v) ? '<span class="dim">–</span>' : (v > 0 && v < 0.005) ? "&lt;$0.01" : (v < 0 ? "-" : "") + "$" + (Math.abs(v) >= 100 ? Math.round(Math.abs(v)).toLocaleString("en-US") : Math.abs(v).toFixed(Math.abs(v) >= 10 ? 1 : 2));
+  const pct = (part, whole) => whole ? (100 * part / whole).toFixed(1) + "%" : "";
+  const dash = '<span class="dim">–</span>';
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const valIdx = () => ({ con: 6, cur: 5, ppp: 11 })[state.dollars];
+  const outIdx = () => state.dollars === "con" ? 4 : 3;        // no PPP for money outside countries
+  const dollarsLabel = () => ({ con: "constant " + M.base_year + " US dollars", cur: "current US dollars",
+                                ppp: "current international dollars (PPP, provisional)" })[state.dollars];
+  // A note on PPP, with the share of money left out because a country has no IMF PPP factor
+  function pppNote(rows) {
+    if (state.dollars !== "ppp") return null;
+    let all = 0, miss = 0;
+    for (const r of rows) { all += r[5]; if (r[11] == null) miss += r[5]; }
+    const out = all > 0 ? miss / all : 0;
+    return "PPP converts each year's current dollars with the recipient's IMF PPP factor. The method is provisional until " +
+      "the team agrees how PPP and constant dollars combine." +
+      (out >= 0.001 ? ` Countries without a PPP factor are left out (${(100 * out).toFixed(1)}% of the money in view).` : "");
+  }
+  const seq = (a, b) => { const o = []; for (let y = a; y <= b; y++) o.push(y); return o; };
+  const span = r => r[0] === r[1] ? String(r[0]) : r[0] + "–" + r[1];
+  const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+
+  // Years the selected range and a source's country-level data have in common
+  function rangeFor(si) {
+    const c = COV[M.sources[si]], f = Math.max(state.from, c[0]), t = Math.min(state.to, c[1]);
+    return f <= t ? [f, t] : null;
+  }
+  // Years the selected range and all three sources have in common
+  function overlap() {
+    let f = state.from, t = state.to;
+    M.sources.forEach(s => { f = Math.max(f, COV[s][0]); t = Math.min(t, COV[s][1]); });
+    return f <= t ? [f, t] : null;
+  }
+
+  // Axis unit picked from the largest value, so tick labels never repeat
+  function unitFor(max) {
+    if (max >= 2e9) return { div: 1e9, suf: "bn" };
+    if (max >= 2e6) return { div: 1e6, suf: "m" };
+    if (max >= 2e3) return { div: 1e3, suf: "k" };
+    return { div: 1, suf: "" };
+  }
+  // Per person amounts are small, so the axis keeps two decimals ($0.10, not $0.1)
+  const ppAxis = series => {
+    if (!state.perPerson) return {};
+    const mx = Math.max(0, ...series.flat().filter(v => v != null));
+    return mx < 10 ? { tickformat: ",.2f" } : {};
+  };
+  // CGD style: no gridlines
+  const moneyAxis = (u, extra) => Object.assign({
+    showgrid: false, zeroline: false, tickprefix: "$", ticksuffix: u.suf,
+    tickformat: ",.2~f", fixedrange: true, rangemode: "tozero" }, extra || {});
+  function yearAxis(ys, si, narrow) {
+    // The partial year is marked "(partial)", shortened to "*" on narrow screens so the label fits
+    const label = y => ((si === 0 || si === -1) && y === partialYear) ? y + (narrow ? "*" : " (partial)")
+      : ((si === 2 || si === -1) && IHME_PRELIM.includes(y)) ? y + (narrow ? "†" : " (prelim.)") : String(y);
+    // On narrow screens, label every other year counting back from the last, so the last label always shows
+    const shown = narrow ? ys.filter((y, i) => (ys.length - 1 - i) % 2 === 0) : ys;
+    return { tickmode: "array", tickvals: shown, ticktext: shown.map(label), showgrid: false,
+             showline: true, linecolor: INK, linewidth: 1, ticks: "",
+             fixedrange: true, tickangle: 0, range: [ys[0] - 0.6, ys[ys.length - 1] + 0.6] };
+  }
+  // Charts keep one toolbar button, which saves a PNG with a title and source line
+  const CHART_TITLE = {}, CHART_SOURCES = {}, CHART_NOTES = {};
+  const CHART_SI = {};   // which source a chart shows (0 IATI, 1 CRS, 2 IHME, -1 all), for year labels in exports
+  const SOURCE_NAMES = { IATI: "IATI (d-portal)", CRS: "OECD CRS", IHME: "IHME DAH" };
+  const sourceLine = list => "Source: CGD analysis of " +
+    (list.length > 1 ? list.slice(0, -1).map(x => SOURCE_NAMES[x]).join(", ") + " and " + SOURCE_NAMES[list[list.length - 1]] : SOURCE_NAMES[list[0]]) +
+    " data. Internal draft.";
+  // CGD chart titles are in Title Case; short words stay lower case, and acronyms and codes stay as they are
+  const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs", "per", "from", "with"]);
+  function titleCase(t) {
+    return t.split(" ").map((w, i) => {
+      if (/[A-Z]{2,}|\d/.test(w) || /^[A-Z]/.test(w)) return w;          // IATI, FY27, 2015–2023, names
+      if (i > 0 && SMALL.has(w.replace(/[^a-z]/g, ""))) return w;
+      return w.split("-").map(p => p.replace(/[a-z]/, ch => ch.toUpperCase())).join("-");   // also after "("
+    }).join(" ");
+  }
+  // Break long text into lines for chart annotations, which don't wrap on their own
+  function wrapText(text, width) {
+    const words = text.split(" "), lines = []; let line = "";
+    words.forEach(w => { if ((line + " " + w).trim().length > width) { lines.push(line.trim()); line = w; } else line += " " + w; });
+    if (line.trim()) lines.push(line.trim());
+    return lines;
+  }
+  // PNGs are always drawn at desktop size, so they look the same from a phone or a laptop
+  const EXPORT_W = 1100;
+  function exportPNG(gd) {
+    const title = CHART_TITLE[gd.id] || "Health aid";
+    const m = gd.layout.margin || {};
+    const W = EXPORT_W;
+    const plotH = gd.id === "src-chart" ? 520 : 400;
+    const titleLines = wrapText(titleCase(title), Math.floor(W / 10.5));
+    const noteLines = (CHART_NOTES[gd.id] || []).flatMap(n => wrapText("• " + n, Math.floor(W / 6.6)));
+    const notesH = noteLines.length ? 16 * noteLines.length + 24 : 0;
+    // The legend moves up under the title, laid out across the full width
+    const items = gd.layout.showlegend === false ? 0 : gd.data.filter(t => t.showlegend !== false && t.name).length;
+    const perRow = Math.max(1, Math.floor((W - 80) / 165));
+    const legendH = items ? 24 * Math.ceil(items / perRow) : 0;
+    const top = 54 + 24 * titleLines.length + 24 + legendH;
+    // Years axis: every year labelled, and the partial year spelled out
+    let xaxis = gd.layout.xaxis;
+    if (xaxis && xaxis.tickvals && xaxis.range) {
+      const ys = seq(Math.ceil(xaxis.range[0]), Math.floor(xaxis.range[1]));
+      // Same year labels as the screen, written out in full ("partial", "prelim.")
+      xaxis = Object.assign({}, xaxis, yearAxis(ys, CHART_SI[gd.id] ?? -1, false));
+    }
+    const layout = Object.assign({}, gd.layout, {
+      // CGD figure style: bold teal title top left, light italic source line and notes
+      title: { text: `<b>${titleLines.map(esc).join("<br>")}</b><br><span style="font-size:12px;color:${INK};font-style:italic;font-weight:300">${sourceLine(CHART_SOURCES[gd.id] || M.sources)}</span>`,
+               xref: "container", yref: "container", x: 0.01, xanchor: "left", y: 1, yanchor: "top",
+               pad: { t: 38, l: 4 }, font: { family: FONT, size: 18, color: CGD.darkTeal } },
+      xaxis,
+      legend: items ? { orientation: "h", x: 0, y: 1.01, yanchor: "bottom", traceorder: "normal",
+                        font: { family: FONT, size: 12, color: INK }, itemwidth: 30, entrywidth: 160 } : gd.layout.legend,
+      margin: Object.assign({}, m, { t: top, r: 24, b: 40 + notesH }),
+      // Direct labels stay; notes go below the axis in light italic
+      annotations: (gd.layout.annotations || []).concat(noteLines.length ? [{ xref: "paper", yref: "paper", x: 0, xanchor: "left", y: 0, yanchor: "top",
+        yshift: -34, align: "left", showarrow: false, text: noteLines.map(l => `<i>${esc(l)}</i>`).join("<br>"),
+        font: { family: FONT, size: 12, color: INK } }] : []) });
+    Plotly.toImage({ data: gd.data, layout }, { format: "png", width: W, height: top + plotH + 40 + notesH, scale: 2 })
+      .then(url => {
+        const a = document.createElement("a");
+        a.href = url; a.download = slug(title) + ".png";
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+  }
+  const PLOT_CONFIG = { responsive: true, displaylogo: false,
+    modeBarButtons: typeof Plotly === "undefined" ? [] :
+      [[{ name: "Save as PNG with title and source", icon: Plotly.Icons.camera, click: exportPNG }]] };
+  const baseLayout = (extra) => Object.assign({
+    font: { family: FONT, size: 12, color: INK },
+    margin: { l: 64, r: 16, t: 10, b: 40 },
+    paper_bgcolor: "#FFFFFF", plot_bgcolor: "#FFFFFF", showlegend: true,
+    legend: { orientation: "h", y: -0.14, x: 0, traceorder: "normal" },
+    hoverlabel: { font: { family: FONT } }
+  }, extra || {});
+  const isNarrow = el => (el.clientWidth || window.innerWidth) < 600;
+
+  const NOTE_CHART = { "inc-note": "inc-chart", "cty-note": "cty-chart", "sh-note": "sh-chart" };
+  function showNotes(id, notes) {
+    const el = document.getElementById(id);
+    if (NOTE_CHART[id]) CHART_NOTES[NOTE_CHART[id]] = notes.map(n => n.replace(/<[^>]+>/g, ""));
+    el.hidden = !notes.length;
+    if (notes.length <= 2 && !notes.some(n => n.startsWith("Reporting gaps: "))) {
+      el.innerHTML = notes.map(n => `<span>${n}</span>`).join(" ");
+      return;
+    }
+    // Several notes: a short list, with reporting gaps folded behind a toggle
+    el.innerHTML = "<ul>" + notes.map(n => {
+      if (!n.startsWith("Reporting gaps: ")) return `<li>${n}</li>`;
+      const items = n.slice("Reporting gaps: ".length).replace(/\.$/, "").split("; ");
+      return `<li><details><summary>Reporting gaps (${items.length})</summary><ul>${items.map(t => `<li>${t}</li>`).join("")}</ul></details></li>`;
+    }).join("") + "</ul>";
+  }
+  // Draw a chart, or show a message in its place when there is nothing to draw
+  function drawOrEmpty(chartId, emptyId, traces, layout, message) {
+    const chart = document.getElementById(chartId), empty = document.getElementById(emptyId);
+    if (!traces.length) {
+      Plotly.purge(chart); chart.hidden = true;
+      empty.hidden = false; empty.textContent = message;
+    } else {
+      empty.hidden = true; chart.hidden = false;
+      Plotly.react(chart, traces, layout, PLOT_CONFIG);
+    }
+  }
+
+  // ---- Shared controls ------------------------------------------------------------
+  readHash();
+  const seg = document.getElementById("source-seg");
+  seg.innerHTML = M.sources.map((s, i) =>
+    `<label><input type="radio" name="source" value="${i}" ${i === state.source ? "checked" : ""}>` +
+    `<span><i style="background:${SRC_COLORS[s]}"></i>${s}</span></label>`).join("");
+  seg.addEventListener("change", e => { state.source = +e.target.value; render(); });
+
+  const fromSel = document.getElementById("year-from"), toSel = document.getElementById("year-to");
+  fromSel.innerHTML = toSel.innerHTML = allYears.map(y => `<option>${y}</option>`).join("");
+  fromSel.value = state.from; toSel.value = state.to;
+  fromSel.addEventListener("change", () => { state.from = +fromSel.value; if (state.to < state.from) { state.to = state.from; toSel.value = state.to; } render(); });
+  toSel.addEventListener("change", () => { state.to = +toSel.value; if (state.from > state.to) { state.from = state.to; fromSel.value = state.from; } render(); });
+  const dollarsSel = document.getElementById("dollars");
+  dollarsSel.value = state.dollars;
+  dollarsSel.addEventListener("change", e => { state.dollars = e.target.value; render(); });
+
+  document.getElementById("coverage").textContent =
+    "Country-level data run to " + M.sources.map(s => s + " " + COV[s][1]).join(", ") +
+    `. ${partialYear} is a partial year in IATI (hatched bars, dotted lines), and ${partialYear - 1} may still be incomplete. ` +
+    "Charts stop at each source's last year.";
+
+  // A note on IATI's latest years whenever they are in view
+  function iatiRecentNote(r, style) {
+    if (r[1] >= partialYear) return `${partialYear} is a partial year in IATI${style ? ` (${style})` : ""}${r[0] <= partialYear - 1 ? `, and ${partialYear - 1} may still be incomplete` : ""}.`;
+    if (r[1] >= partialYear - 1) return `${partialYear - 1} may still be incomplete in IATI, because of reporting lags.`;
+    return null;
+  }
+  // Label each line at its last point, in the line's colour, instead of a legend
+  function endLabels(traces) {
+    return traces.filter(t => t.showlegend !== false).map(t => {
+      // the dotted partial-year piece, if any, holds the line's real last point
+      const seg = traces.find(o => o.showlegend === false && o.legendgroup === t.name && o.y[1] != null);
+      const xs = seg ? seg.x : t.x, yv = seg ? seg.y : t.y;
+      let k = yv.length - 1; while (k >= 0 && yv[k] == null) k--;
+      if (k < 0) return null;
+      return { x: xs[k], y: yv[k], text: t.name, showarrow: false, xanchor: "left", xshift: 8,
+               font: { family: FONT, size: 12, color: t.line.color } };
+    }).filter(Boolean);
+  }
+  const DIRECT_LABEL_MAX = 5;   // more lines than this get a legend instead
+  // A label belongs at the end of the chart; a line that stops early would put its label mid-chart, so then use a legend
+  function reachesEnd(traces, endFor) {
+    return traces.filter(t => t.showlegend !== false).every(t => {
+      const seg = traces.find(o => o.showlegend === false && o.legendgroup === t.name && o.y[1] != null);
+      const xs = seg ? seg.x : t.x, yv = seg ? seg.y : t.y;
+      let k = yv.length - 1; while (k >= 0 && yv[k] == null) k--;
+      return k >= 0 && xs[k] >= endFor(t);
+    });
+  }
+
+  // Split a line so its last stretch into the partial year is dotted, with a hollow marker
+  function dotPartial(trace, ys) {
+    const k = ys.indexOf(partialYear);
+    if (k < 1 || trace.y[k] == null) return [trace];
+    const main = Object.assign({}, trace, { y: trace.y.map((v, i) => i === k ? null : v),
+                                            text: trace.text && trace.text.map((v, i) => i === k ? "" : v) });
+    const seg = { type: "scatter", mode: "lines+markers", x: [ys[k - 1], ys[k]], y: [trace.y[k - 1], trace.y[k]],
+                  line: Object.assign({}, trace.line, { dash: "dot" }), showlegend: false,
+                  legendgroup: trace.name, name: trace.name, opacity: trace.opacity,
+                  marker: { size: [0, 8], symbol: "circle-open", color: trace.line.color },
+                  text: ["", trace.text ? trace.text[k] : ""], hoverinfo: "skip" };
+    seg.hovertemplate = undefined;
+    main.legendgroup = trace.name;
+    return [main, seg];
+  }
+
+  document.getElementById("lede-funders").textContent = M.funders.length;
+  document.getElementById("lede-years").textContent = span([Math.min(...M.sources.map(x => COV[x][0])), Math.max(...M.sources.map(x => COV[x][1]))]);
+
+  // ---- Tabs -------------------------------------------------------------------------
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  function selectTab(tab) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    state.tab = tab.id.replace("tab-", "");
+    render();
+    // Charts drawn while their tab was hidden keep the old width; resize them now
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+    // (only charts that are showing; Plotly rejects a resize of a hidden one)
+    requestAnimationFrame(() => panel.querySelectorAll(".js-plotly-plot").forEach(el => {
+      if (el.offsetParent === null) return;
+      try { Promise.resolve(Plotly.Plots.resize(el)).catch(() => {}); } catch (e) { /* chart not drawn */ }
+    }));
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => selectTab(t));
+    t.addEventListener("keydown", e => {
+      let next = null;
+      if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+      else if (e.key === "ArrowLeft") next = tabs[(i + tabs.length - 1) % tabs.length];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      e.preventDefault(); next.focus(); selectTab(next);
+    });
+  });
+
+  // ---- By income group ----------------------------------------------------------------
+  const incFunder = document.getElementById("inc-funder");
+  incFunder.innerHTML = '<option value="all">All funders</option>' +
+    M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  incFunder.value = state.funder;
+  incFunder.addEventListener("change", e => { state.funder = e.target.value; state.agency = "all"; render(); });
+  document.getElementById("inc-agency").addEventListener("change", e => { state.agency = e.target.value; render(); });
+  const incGroup = document.getElementById("inc-groupby"), incBasis = document.getElementById("inc-basis");
+  incGroup.value = state.groupby; incBasis.value = state.basis;
+  incGroup.addEventListener("change", e => { state.groupby = e.target.value; render(); });
+  incBasis.addEventListener("change", e => { state.basis = e.target.value; render(); });
+
+  // Debt risk runs from the most serious down, so the countries in or near distress sit at the bottom of each bar
+  const DEBT_ORDER = ["In debt distress", "High", "Moderate", "Low"];
+  function groupLevels() {
+    if (state.groupby === "fcv")
+      return { names: ["Fragile or conflict-affected", "Not fragile", "No data"], colors: [CGD.darkTeal, CGD.lightBlue, NOT_CLASSIFIED] };
+    if (state.groupby === "debt")
+      return { names: DEBT_ORDER.map(d => d === "In debt distress" ? d : d + " risk").concat(["Not rated"]),
+               colors: [CGD.darkTeal, CGD.teal, CGD.blue, CGD.lightBlue, NOT_CLASSIFIED] };
+    const levels = state.groupby === "income" ? M.income_levels : M.lending_levels;
+    const other = state.groupby === "income" ? "Not classified" : "Not an IDA or IBRD borrower";
+    return { names: levels.concat([other]), colors: GROUP_COLORS.slice(0, levels.length).concat([NOT_CLASSIFIED]) };
+  }
+  function groupOf(r) {
+    const c = C[r[3]];
+    if (state.groupby === "debt") {                       // the rating that year, or the latest one
+      const di = debtIdx(r, state.basis);
+      const d = di >= 0 ? DEBT_ORDER.indexOf(M.debt_levels[di]) : -1;
+      return d < 0 ? 4 : d;
+    }
+    if (state.groupby === "fcv") {
+      const f = state.basis === "then" ? r[9] : (c && c[4] === "Yes" ? 0 : c && c[4] === "No" ? 1 : -1);
+      return f < 0 ? 2 : f;
+    }
+    let g;
+    if (state.basis === "then") g = state.groupby === "income" ? r[7] : r[8];
+    else g = c ? (state.groupby === "income" ? c[2] : c[3]) : -1;
+    const n = state.groupby === "income" ? M.income_levels.length : M.lending_levels.length;
+    return g < 0 ? n : g;
+  }
+  // Position of a row's recipient in debt_levels: the rating on the IMF list for that year ("then"), or the latest one
+  const HAS_DEBT_HISTORY = CF.includes("debt_then") && (V.context || []).some(r => r[CF.indexOf("debt_then") + 2] >= 0);
+  function debtIdx(r, basis) {
+    if (basis === "then" && HAS_DEBT_HISTORY) { const v = ctxVal(r[3], r[4], "debt_then"); return v == null ? -1 : v; }
+    const c = C[r[3]]; return c ? c[5] : -1;
+  }
+  const DEBT_HISTORY_NOTE = "Ratings by year come from the IMF list nearest the end of each year. The 2015, 2016 and 2018 lists date " +
+    "from February 2015, April 2016 and January 2018, so those years partly reflect the year before. Only countries eligible for the " +
+    "IMF's concessional lending are rated; the rest are \"Not rated\".";
+  const GROUP_WORD = { income: "income group", lending: "lending group", fcv: "fragile status", debt: "debt risk" };
+  const isBilateral = i => M.funder_types[i] === "bilateral";
+  const inView = f => state.funder === "all" || M.funders[+state.funder] === f;
+
+  // Fill the agency menu for a bilateral funder (CRS and IATI only)
+  function syncAgencyMenu(fSel, si) {
+    const field = document.getElementById("inc-agency-field"), sel = document.getElementById("inc-agency");
+    const ags = fSel !== null && isBilateral(fSel) && si !== 2
+      ? [...new Set(ROWS.filter(r => r[1] === fSel && r[0] === si && r[6] !== 0).map(r => r[2]))]
+          .sort((a, b) => M.agencies[a].localeCompare(M.agencies[b]))
+      : [];
+    // Only worth showing when there are at least two agencies to choose between
+    field.hidden = ags.length < 2;
+    if (ags.length < 2) { state.agency = "all"; return; }
+    const key = fSel + ":" + ags.join(",");
+    if (sel.dataset.key !== key) {
+      sel.innerHTML = '<option value="all">All agencies</option>' + ags.map(a => `<option value="${a}">${esc(M.agencies[a])}</option>`).join("");
+      sel.dataset.key = key;
+    }
+    if (state.agency !== "all" && !ags.includes(+state.agency)) state.agency = "all";
+    sel.value = state.agency;
+  }
+
+  function renderIncome() {
+    const si = state.source, s = M.sources[si], vi = valIdx(), r = rangeFor(si);
+    const { names, colors } = groupLevels();
+    const groupWord = GROUP_WORD[state.groupby];
+    // Debt risk by year needs the archived IMF lists; without them only the latest rating exists
+    document.getElementById("inc-basis").disabled = state.groupby === "debt" && !HAS_DEBT_HISTORY;
+    // Agencies: only for a bilateral funder, and not in IHME, which has no agency split
+    const fSel = state.funder === "all" ? null : +state.funder;
+    const byAgency = fSel !== null && isBilateral(fSel) && si !== 2 &&
+      ROWS.some(r => r[1] === fSel && r[0] === si && r[6] !== 0);
+    const agSel = byAgency && state.agency !== "all" ? +state.agency : null;
+    syncAgencyMenu(fSel, si);
+    document.getElementById("inc-table-title").textContent = byAgency
+      ? `Total by agency and ${groupWord}, ${M.funders[fSel]}, ${s}` + (r ? `, ${span(r)}` : "")
+      : `Total by funder and ${groupWord}, ${s}` + (r ? `, ${span(r)}` : "");
+    if (!r) {
+      showNotes("inc-note", []);
+      document.getElementById("inc-total").textContent = "";
+      drawOrEmpty("inc-chart", "inc-empty", [], null,
+        `${s}'s country-level data cover ${span(COV[s])}. Choose years in that range.`);
+      document.getElementById("inc-table").innerHTML = "";
+      return;
+    }
+    const ys = seq(r[0], r[1]);
+    const byYear = names.map(() => ys.map(() => 0));
+    const byFunder = M.funders.map(() => names.map(() => 0));
+    const has = M.funders.map(() => false);
+    const agRows = new Map();                 // agency -> totals by group, for a bilateral funder
+    const inView_ = [];
+    for (const row of ROWS) {
+      if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
+      const g = groupOf(row);
+      byFunder[row[1]][g] += row[vi]; has[row[1]] = true;
+      if (byAgency && row[1] === fSel) {
+        if (!agRows.has(row[2])) agRows.set(row[2], names.map(() => 0));
+        agRows.get(row[2])[g] += row[vi];
+      }
+      if ((fSel === null || fSel === row[1]) && (agSel === null || agSel === row[2])) {
+        byYear[g][row[4] - r[0]] += row[vi];
+        inView_.push(row);
+      }
+    }
+
+    // Summary line
+    const total = byYear.flat().reduce((a, b) => a + b, 0);
+    const missing = M.funders.filter((f, i) => !has[i]);
+    let who;
+    if (state.funder === "all") {
+      who = `all ${M.funders.length - missing.length} funders with ${s} data` +
+            (missing.length ? ` (${list(missing)} ${missing.length > 1 ? "have" : "has"} none)` : "");
+    } else who = M.funders[+state.funder] + (agSel !== null ? ` (${M.agencies[agSel]})` : "");
+    document.getElementById("inc-total").innerHTML =
+      `<b>${fmt(total)}</b> from ${esc(who)} in ${s}, ${span(r)}, in ${dollarsLabel()}.`;
+
+    // Notes
+    const notes = [];
+    if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so this view shows ${span(r)}.`);
+    if (state.funder === "all" && si === 0) notes.push("This adds funders together. In IATI, money that donors pass through UN agencies can appear twice, once under each, so treat all-funder totals as indicative until the team settles how to handle earmarked money.");
+    if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars"));
+    const gaps = (GAPS[s] || []).filter(g => inView(g.f) && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
+    if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
+    if (si === 2 && r[0] <= 2022 && r[1] >= 2021 && (state.funder === "all" || COVAX_FUNDERS.includes(M.funders[+state.funder])))
+      notes.push("IHME's 2021–22 figures most likely include COVAX vaccines allocated to countries under Gavi, along with other COVID-19 response, which explains the spike.");
+    if (pppNote(inView_)) notes.push(pppNote(inView_));
+    if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1]))
+      notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
+    if (fSel !== null && isBilateral(fSel) && si === 2) notes.push("IHME has no agency split, so agencies aren't shown for IHME.");
+    if (state.groupby === "debt")
+      notes.push(state.basis === "then" && HAS_DEBT_HISTORY ? DEBT_HISTORY_NOTE
+        : `Debt risk is the IMF–World Bank rating as of ${M.debt_as_of || "the latest list"}, applied to every year. Only countries eligible for the IMF's concessional lending are rated; the rest are "Not rated".`);
+    if (state.groupby === "fcv" && (state.basis === "now" || r[1] >= 2026))
+      notes.push("From FY27, fragile status follows the World Bank's new FCV list, based on conflict-related deaths, so it isn't directly comparable with earlier years.");
+    // Note unclassified money when it is 1% of the period or 2% of any single year
+    const nc = byYear[names.length - 1], ncShare = total ? nc.reduce((a, b) => a + b, 0) / total : 0;
+    const ncYear = ys.some((_, k) => { const t = byYear.reduce((a, g) => a + g[k], 0); return t > 0 && nc[k] / t >= 0.02; });
+    if (state.groupby === "income" && (ncShare >= 0.01 || ncYear))
+      notes.push("“Not classified” includes countries the World Bank left without an income group in a given year, such as Ethiopia and Venezuela in FY26, and territories outside its classification.");
+    showNotes("inc-note", notes);
+
+    // Chart
+    const maxYear = Math.max(0, ...ys.map((_, k) => byYear.reduce((a, g) => a + Math.max(0, g[k]), 0)));
+    const u = unitFor(maxYear);
+    const chartEl = document.getElementById("inc-chart");
+    const traces = names.map((n, g) => ({
+      type: "bar", name: n, x: ys, y: byYear[g].map(v => v / u.div),
+      marker: { color: colors[g], line: { color: "#FFFFFF", width: 1 },
+                pattern: { shape: ys.map(y => (si === 0 && y === partialYear) ? "/" : ""), fillmode: "overlay",
+                           fgcolor: "#FFFFFF", fgopacity: 0.55, size: 7, solidity: 0.35 } },
+      text: byYear[g].map(fmt), textposition: "none",
+      hovertemplate: "%{x} · " + n + ": %{text}<extra></extra>"
+    })).filter((t, g) => byYear[g].some(v => v));
+    chartEl.setAttribute("aria-label", `${s} health aid ${state.funder === "all" ? "from all funders" : "from " + M.funders[+state.funder]} by ${groupWord} and year, ${span(r)}`);
+    CHART_SOURCES["inc-chart"] = [s];
+    CHART_SI["inc-chart"] = si;
+    CHART_TITLE["inc-chart"] = `${s}: health aid from ${who.replace(/ with .*$/, "")} by ${groupWord} ` +
+      `(${state.groupby === "debt" ? (state.basis === "then" && HAS_DEBT_HISTORY ? "rating that year" : "latest rating") : state.basis === "then" ? "when disbursed" : "FY27"}), ${span(r)} (${dollarsLabel()})`;
+    drawOrEmpty("inc-chart", "inc-empty", traces,
+      baseLayout({ barmode: "stack", xaxis: yearAxis(ys, si, isNarrow(chartEl)), yaxis: moneyAxis(u) }),
+      `${s} has no health aid from ${esc(who)} in ${span(r)}.`);
+
+    // Table: every funder, the selected one highlighted, and an all-funder row
+    const keep = names.map((_, g) => byFunder.some(f => f[g]));
+    const cell = (v, t) => v ? `<td class="num">${fmt(v)}<span class="share">${pct(v, t)}</span></td>` : `<td class="num">${dash}</td>`;
+    const head = `<thead><tr><th>Funder</th>${names.map((n, g) => keep[g] ? `<th class="num">${esc(n)}</th>` : "").join("")}<th class="num">Total</th></tr></thead>`;
+    const allG = names.map((_, g) => byFunder.reduce((a, f) => a + f[g], 0)), allT = allG.reduce((a, b) => a + b, 0);
+    const body = M.funders.map((f, i) => {
+      const t = byFunder[i].reduce((a, b) => a + b, 0);
+      const sel = state.funder !== "all" && +state.funder === i ? ' class="selected"' : "";
+      const name = `<td><span class="swatch" style="background:${FUNDER_COLORS[f]}"></span>${esc(f)}${has[i] ? "" : ` <span class="dim">(no ${s} data)</span>`}</td>`;
+      return `<tr${sel}>${name}${names.map((_, g) => keep[g] ? cell(byFunder[i][g], t) : "").join("")}<td class="num"><b>${has[i] ? fmt(t) : dash}</b></td></tr>`;
+    }).join("") +
+      `<tr class="total"><td>All funders${si === 0 ? " (may double count)" : ""}</td>${names.map((_, g) => keep[g] ? cell(allG[g], allT) : "").join("")}<td class="num">${fmt(allT)}</td></tr>`;
+    if (byAgency) {
+      const ags = [...agRows.entries()].map(([a, v]) => ({ a, v, t: v.reduce((x, y) => x + y, 0) })).sort((p, q) => q.t - p.t);
+      const keepA = names.map((_, g) => ags.some(x => x.v[g]));
+      const allA = names.map((_, g) => ags.reduce((x, y) => x + y.v[g], 0)), allAT = allA.reduce((x, y) => x + y, 0);
+      document.getElementById("inc-table").innerHTML =
+        `<thead><tr><th>Agency</th>${names.map((n, g) => keepA[g] ? `<th class="num">${esc(n)}</th>` : "").join("")}<th class="num">Total</th></tr></thead><tbody>` +
+        ags.map(x => `<tr${agSel === x.a ? ' class="selected"' : ""}><td>${esc(M.agencies[x.a])}</td>` +
+          names.map((_, g) => keepA[g] ? cell(x.v[g], x.t) : "").join("") + `<td class="num"><b>${fmt(x.t)}</b></td></tr>`).join("") +
+        `<tr class="total"><td>All ${esc(M.funders[fSel])} agencies</td>${names.map((_, g) => keepA[g] ? cell(allA[g], allAT) : "").join("")}<td class="num">${fmt(allAT)}</td></tr></tbody>`;
+      setCSV("income", ["source", "years", "dollars", "classification", "funder", "agency", ...names, "total"],
+        ags.map(x => [s, span(r), dollarsKey(), state.basis, M.funders[fSel], M.agencies[x.a], ...x.v.map(Math.round), Math.round(x.t)]),
+        `by_${state.groupby}_${state.basis}_${s}_${M.funders[fSel]}_agencies_${span(r)}_${state.dollars}`);
+      renderTop(si, r);
+      return;
+    }
+    document.getElementById("inc-table").innerHTML = head + `<tbody>${body}</tbody>`;
+    setCSV("income", ["source", "years", "dollars", "classification", "funder", ...names, "total"],
+      M.funders.map((f, i) => [s, span(r), dollarsKey(), state.basis, f, ...byFunder[i].map(Math.round), Math.round(byFunder[i].reduce((a, b) => a + b, 0))]),
+      `by_${state.groupby}_group_${state.basis}_${s}_${span(r)}_${state.dollars}`);
+    renderTop(si, r);
+  }
+
+  // Top recipients for the selected source, funder and years
+  function renderTop(si, r) {
+    const s = M.sources[si], vi = valIdx();
+    const byC = new Map();
+    for (const row of ROWS) {
+      if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
+      if (state.funder !== "all" && +state.funder !== row[1]) continue;
+      if (state.agency !== "all" && state.funder !== "all" && isBilateral(+state.funder) && si !== 2 && +state.agency !== row[2]) continue;
+      byC.set(row[3], (byC.get(row[3]) || 0) + row[vi]);
+    }
+    // Per person per year: the money over the period divided by the population summed over the same years
+    const perPerson = c => { let p = 0; for (let y = r[0]; y <= r[1]; y++) { const v = pop(c, y); if (v) p += v; } return p > 0 ? byC.get(c) / p : null; };
+    const all = [...byC.entries()].filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+    const total = all.reduce((a, [, v]) => a + v, 0);
+    const who = state.funder === "all" ? "all funders" : M.funders[+state.funder];
+    document.getElementById("top-title").textContent = `Top 20 recipients, ${who}, ${s}, ${span(r)}`;
+    const incName = c => C[c][2] >= 0 ? M.income_levels[C[c][2]] : "Not classified";
+    document.getElementById("top-table").innerHTML =
+      `<thead><tr><th class="num">Rank</th><th>Country</th><th>Income group (FY27)</th><th class="num">Amount</th><th class="num">Share</th><th class="num">Per person per year</th></tr></thead><tbody>` +
+      (all.slice(0, 20).map(([c, v], k) => `<tr><td class="num">${k + 1}</td><td>${esc(C[c][1])}</td><td>${esc(incName(c))}</td>` +
+        `<td class="num">${fmt(v)}</td><td class="num">${pct(v, total)}</td><td class="num">${fmtPP(perPerson(c))}</td></tr>`).join("") ||
+       '<tr><td colspan="6" class="dim">No recipients for this selection.</td></tr>') + "</tbody>";
+    document.querySelector('button[data-csv="recipients"]').hidden = !all.length;
+    setCSV("recipients", ["source", "years", "dollars", "funder", "rank", "iso3", "country", "income_group_fy27", "amount", "share_pct", "per_person_per_year"],
+      all.map(([c, v], k) => [s, span(r), dollarsKey(), who, k + 1, C[c][0], C[c][1], incName(c), Math.round(v), total ? (100 * v / total).toFixed(3) : "",
+                              perPerson(c) == null ? "" : perPerson(c).toFixed(2)]),
+      `recipients_${s}_${who}_${span(r)}_${state.dollars}`);
+  }
+
+  // ---- By country ---------------------------------------------------------------------
+  const ctySel = document.getElementById("cty-select");
+  const ctyOrder = C.map((c, i) => i).sort((a, b) => C[a][1].localeCompare(C[b][1]));
+  ctySel.innerHTML = ctyOrder.map(i => `<option value="${i}">${esc(C[i][1])}</option>`).join("");
+  const kenya = C.findIndex(c => c[0] === "KEN");
+  if (state.country == null) state.country = kenya >= 0 ? kenya : ctyOrder[0];
+  ctySel.value = state.country;
+  ctySel.addEventListener("change", e => { state.country = +e.target.value; render(); });
+  const ctyMode = document.getElementById("cty-mode"), ctyFunder = document.getElementById("cty-funder");
+  ctyFunder.innerHTML = '<option value="all">All funders</option>' + M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  ctyMode.value = state.ctyMode; ctyFunder.value = state.ctyFunder;
+  ctyMode.addEventListener("change", e => { state.ctyMode = e.target.value; render(); });
+  const ctyMeasure = document.getElementById("cty-measure");
+  ctyMeasure.value = state.perPerson ? "pp" : "total";
+  ctyMeasure.addEventListener("change", e => { state.perPerson = e.target.value === "pp"; render(); });
+  ctyFunder.addEventListener("change", e => { state.ctyFunder = e.target.value === "all" ? "all" : +e.target.value; render(); });
+
+  function renderGlobe(iso3, name) {
+    const el = document.getElementById("cty-globe");
+    const g = GEO[iso3];
+    if (!el || !g || typeof Plotly === "undefined") { if (el) el.hidden = true; return; }
+    el.hidden = false;
+    el.setAttribute("aria-label", `Globe with ${name} highlighted`);
+    const traces = [
+      { type: "choropleth", locationmode: "ISO-3", locations: [iso3], z: [1],
+        colorscale: [[0, CGD.teal], [1, CGD.teal]], showscale: false,
+        marker: { line: { color: CGD.teal, width: 0.5 } }, hoverinfo: "skip" },
+      // A ring around the country so small states stay visible
+      { type: "scattergeo", mode: "markers", lon: [g[1]], lat: [g[2]], hoverinfo: "skip",
+        marker: { size: 14, color: "rgba(0,0,0,0)", line: { color: CGD.teal, width: 2 } } }
+    ];
+    const layout = {
+      margin: { l: 0, r: 0, t: 0, b: 0 }, paper_bgcolor: "rgba(0,0,0,0)", showlegend: false,
+      geo: { projection: { type: "orthographic", rotation: { lon: g[1], lat: Math.max(-40, Math.min(40, g[2])) } },
+             resolution: 50, showframe: false, showcoastlines: false,
+             showcountries: true, countrycolor: "#FFFFFF", countrywidth: 0.4,
+             showland: true, landcolor: "#CFE0E3", showocean: true, oceancolor: "#EFF6F7",
+             bgcolor: "rgba(0,0,0,0)" }
+    };
+    Plotly.react(el, traces, layout, { staticPlot: true, responsive: true });
+  }
+
+  function renderCountry() {
+    const c = C[state.country], ci = state.country, si = state.source, s = M.sources[si], vi = valIdx();
+    const inc = c[2] >= 0 ? M.income_levels[c[2]] : "Not classified";
+    const lend = c[3] >= 0 ? M.lending_levels[c[3]] : "Not an IDA or IBRD borrower";
+    const fcv = c[4] === "Yes" ? "On the World Bank's FCV list" : c[4] === "No" ? "Not on the FCV list" : "";
+    const g = GEO[c[0]];
+    const FLAG_FILE = { sh: "sh-hl" };   // St Helena's own flag (the library's "sh" is the UK flag)
+    const flag = g ? `<img class="flag" src="${FLAG_URL}${esc(FLAG_FILE[g[0]] || g[0])}.svg" alt="" onerror="this.remove()">` : "";
+    document.getElementById("cty-head").innerHTML =
+      `<div><div class="country-name">${flag}<h2>${esc(c[1])}</h2></div>` +
+      `<div class="tags"><span>Income group (FY27): <b>${esc(inc)}</b></span>` +
+      `<span>Lending group: <b>${esc(lend)}</b></span>${fcv ? `<span>${fcv}</span>` : ""}</div></div>` +
+      `<div class="globe" id="cty-globe" role="img"></div>`;
+    renderGlobe(c[0], c[1]);
+    renderContext(ci, c);
+
+    document.getElementById("cty-funder-field").hidden = state.ctyMode !== "sources";
+    if (state.ctyMode === "sources") renderCountrySources(c, ci, vi);
+    else renderCountryFunders(c, ci, si, s, vi);
+    renderCountryTable(c, ci, si, vi);
+  }
+
+  // ---- Country context: health spending, population, income, debt (from the context table) ----
+  function sparkline(vals) {
+    const pts = vals.map((v, i) => [i, v]).filter(p => p[1] != null);
+    if (pts.length < 2) return "";
+    const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), n = vals.length - 1 || 1;
+    const X = i => 2 + (i / n) * 116, Y = v => hi === lo ? 14 : 26 - ((v - lo) / (hi - lo)) * 22;
+    const d = pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+    const last = pts[pts.length - 1];
+    return `<svg class="spark" viewBox="0 0 120 28" aria-hidden="true"><path d="${d}" fill="none" stroke="${CGD.teal}" stroke-width="1.6"/>` +
+           `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="2.2" fill="${CGD.teal}"/></svg>`;
+  }
+  // Lay out each context section in balanced rows. Work out how many cards fit across, then
+  // spread the section's cards evenly over the rows it needs (four cards where three fit become
+  // two and two, not three and one); cards stretch so no row has a gap.
+  const CTX_MIN = 220, CTX_GAP = 12;
+  function layoutContext() {
+    document.querySelectorAll("#cty-context .ctx-row").forEach(row => {
+      const W = row.clientWidth; if (!W) return;
+      const items = [...row.children], ws = items.map(el => +el.dataset.w || 1);
+      const units = ws.reduce((a, b) => a + b, 0);
+      const fit = Math.max(1, Math.floor((W + CTX_GAP) / (CTX_MIN + CTX_GAP)));
+      const rows = Math.ceil(units / fit), per = Math.ceil(units / rows);
+      const unit = (W - (per - 1) * CTX_GAP) / per;
+      items.forEach((el, i) => {
+        const w = Math.min(ws[i], per);
+        el.style.flex = `${w} 1 ${Math.floor(w * unit + (w - 1) * CTX_GAP) - 1}px`;
+      });
+    });
+  }
+  function renderContext(ci, c) {
+    const box = document.getElementById("cty-context");
+    if (!CF.length) { box.innerHTML = '<p class="dim">The context table isn\'t in the data file yet; run build_views_data.R after build_context_table.R.</p>'; return; }
+    const ys = seq(state.from, state.to);
+    const series = f => ys.map(y => ctxVal(ci, y, f));
+    // Latest year in the selected range with a value
+    const latest = f => { for (let k = ys.length - 1; k >= 0; k--) { const v = ctxVal(ci, ys[k], f); if (v != null) return [ys[k], v]; } return null; };
+    const flag = (f, y) => f === "population_un" && ctxVal(ci, y, "wpp_proj") === 1 ? " (UN projection)"
+      : ["gov_debt_gdp_pct", "gdp_growth_pct", "gdp_pc_usd"].includes(f) && ctxVal(ci, y, "weo_proj") === 1 ? " (IMF projection)" : "";
+    const people = v => v >= 1e9 ? (v / 1e9).toFixed(2) + " billion" : v >= 1e6 ? (v / 1e6).toFixed(1) + " million" : Math.round(v).toLocaleString("en-US");
+    const usd = v => "$" + (v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1));
+    const p1 = v => v.toFixed(1) + "%";
+    const cards = [];
+    let grp = "people";
+    const add = (html, w = 1) => cards.push({ g: grp, w, html });
+    const card = (label, f, fmtv, unit, source) => {
+      const l = latest(f); if (!l) return;
+      add(`<div class="ctx-card"><div class="ctx-label">${label}</div><div class="ctx-value">${fmtv(l[1])}${unit ? ` <span class="ctx-unit">${unit}</span>` : ""}</div>` +
+        `<div class="ctx-meta">${l[0]}${flag(f, l[0])} · ${source}</div>${sparkline(series(f))}</div>`);
+    };
+    card("Population", "population_un", people, "", "UN WPP 2024");
+    card("GNI per person", "gni_pc_atlas_usd", usd, "", "World Bank, Atlas method");
+    // Health spending per person, with its parts
+    grp = "health";
+    const che = latest("che_pc_usd");
+    if (che) {
+      const y = che[0], g = ctxVal(ci, y, "gghe_pc_usd"), e = ctxVal(ci, y, "ext_health_pc_usd"), o = ctxVal(ci, y, "oop_che_pct");
+      add(`<div class="ctx-card"><div class="ctx-label">Health spending per person</div><div class="ctx-value">${usd(che[1])}</div>` +
+        `<div class="ctx-meta">${y} · WHO GHED</div><div class="ctx-parts">` +
+        (() => {
+          const oop = o != null ? che[1] * o / 100 : null;
+          // What's left is other private spending (voluntary insurance, NGOs, employers), so the parts add up to the total
+          const other = g != null && e != null && oop != null ? che[1] - g - e - oop : null;
+          return [g != null ? `Government ${usd(g)}` : "", e != null ? `External ${usd(e)}` : "",
+                  oop != null ? `Out of pocket ${usd(oop)}` : "",
+                  other != null && other >= 0.05 ? `Other private ${usd(other)}` : ""].filter(Boolean).join(" · ");
+        })() +
+        `</div>${sparkline(series("che_pc_usd"))}</div>`);
+    }
+    card("External share of health spending", "ext_health_che_pct", p1, "", "WHO GHED");
+    card("Health's share of government spending", "gghe_ge_pct", p1, "", "WHO GHED");
+
+    // Health aid from these funders next to all external health spending recorded by WHO
+    grp = "aid";
+    const si = state.source, s = M.sources[si];
+    let gy = null;
+    for (let y = Math.min(state.to, COV[s][1]); y >= Math.max(state.from, COV[s][0]); y--) {
+      if (ctxVal(ci, y, "ext_health_pc_usd") != null && pop(ci, y)) { gy = y; break; }
+    }
+    if (gy !== null) {
+      let aid = 0; for (const r of ROWS) if (r[3] === ci && r[0] === si && r[4] === gy) aid += r[5];
+      const ghed = ctxVal(ci, gy, "ext_health_pc_usd") * pop(ci, gy);
+      add(`<div class="ctx-card ctx-wide"><div class="ctx-label">Health aid next to all external health spending</div>` +
+        `<div class="ctx-compare"><div><span class="ctx-value">${fmt(aid)}</span><span class="ctx-meta">from the ${M.funders.length} funders (${s})</span></div>` +
+        `<div><span class="ctx-value">${fmt(ghed)}</span><span class="ctx-meta">all external health spending (WHO GHED)</span></div></div>` +
+        `<div class="ctx-meta">${gy}, current US dollars${ghed > 0 ? ` · the funders' aid is ${Math.round(100 * aid / ghed)}% of WHO's figure` : ""}. ` +
+        `WHO counts all external money spent through the health system, including other donors and NGOs, so the two aren't expected to match.</div></div>`, 2);
+      // Health aid per person in that year, in the dollars selected
+      let aidSel = 0; const vi = valIdx(); for (const r of ROWS) if (r[3] === ci && r[0] === si && r[4] === gy) aidSel += r[vi] || 0;
+      add(`<div class="ctx-card"><div class="ctx-label">Health aid per person</div><div class="ctx-value">${fmtPP(aidSel / pop(ci, gy))}</div>` +
+        `<div class="ctx-meta">${gy} · ${s}, ${dollarsLabel()}</div></div>`);
+    }
+
+    grp = "debt";
+    card("Government debt", "gov_debt_gdp_pct", p1, "of GDP", "IMF WEO");
+    card("External debt service", "debt_service_exp_pct", p1, "of exports", "World Bank IDS");
+    card("Interest payments", "interest_rev_pct", p1, "of revenue", "IMF GFS via World Bank");
+
+    // Debt risk: the latest IMF-World Bank rating
+    const d = c[5];
+    add(`<div class="ctx-card"><div class="ctx-label">Risk of debt distress</div>` +
+      (d >= 0 ? `<div class="ctx-value">${esc(M.debt_levels[d])}</div><div class="ctx-meta">IMF–World Bank, list as of ${esc(M.debt_as_of)}` +
+                (c[7] ? ` · DSA of ${esc(c[7])}` : "") + `</div>` +
+                `<div class="ctx-parts">${[c[6] ? `Debt assessed as ${esc(c[6].toLowerCase())}` : "", c[8] ? esc(c[8][0].toUpperCase() + c[8].slice(1)) : ""].filter(Boolean).join(" · ")}</div>` +
+                (c[6] ? `<div class="ctx-meta">The rating is the risk of future debt distress; "sustainable" is the IMF's separate judgement that the debt can still be repaid.</div>` : "")
+              : `<div class="ctx-value">Not rated</div><div class="ctx-meta">Only countries eligible for the IMF's concessional lending are rated</div>`) + `</div>`);
+
+    // How the rating has moved, from the archived lists (shown when it changed)
+    if (HAS_DEBT_HISTORY) {
+      const path = []; let prev = null;
+      for (let y = Math.min(...allYears); y <= Math.max(...allYears); y++) {
+        const v = ctxVal(ci, y, "debt_then");
+        const label = v != null && v >= 0 ? M.debt_levels[v] : null;
+        if (label && label !== prev) { path.push(`${y} ${label.toLowerCase()}`); prev = label; }
+      }
+      if (path.length > 1) cards[cards.length - 1].html = cards[cards.length - 1].html.replace(/<\/div>$/,
+        `<div class="ctx-parts">Since 2015: ${esc(path.join(" → "))}</div></div>`);
+    }
+    // Territories outside the World Bank's lists have no figures at all; say so rather than show a lone "Not rated"
+    if (cards.length === 1 && d < 0) {
+      box.innerHTML = `<p class="dim">The World Bank, IMF, WHO and UN don't publish these figures for ${esc(c[1])}.</p>`;
+      document.getElementById("ctx-period").hidden = true;
+      document.querySelector('button[data-csv="context"]').hidden = true;
+      return;
+    }
+    document.getElementById("ctx-period").hidden = false;
+    document.querySelector('button[data-csv="context"]').hidden = false;
+    // One labelled section per theme; a missing card only shortens its own section
+    const GROUPS = [["people", "Population and income"], ["health", "Health spending"], ["aid", "Health aid"], ["debt", "Debt"]];
+    box.innerHTML = GROUPS.map(([g, title]) => {
+      const cs = cards.filter(x => x.g === g);
+      return cs.length ? `<section class="ctx-group" aria-label="${title}"><h3 class="ctx-group-title">${title}</h3>` +
+        `<div class="ctx-row">${cs.map(x => x.html.replace('<div class="ctx-card', `<div data-w="${x.w}" class="ctx-card`)).join("")}</div></section>` : "";
+    }).join("");
+    layoutContext();
+    // CSV: every context figure for this country and the selected years
+    const fields = CF.filter(f => !f.endsWith("_proj"));
+    setCSV("context", ["iso3", "country", "year", ...fields, "debt_risk_latest", "debt_list_as_of"],
+      ys.map(y => [c[0], c[1], y, ...fields.map(f => ctxVal(ci, y, f) ?? ""), d >= 0 ? M.debt_levels[d] : "", M.debt_as_of]),
+      `context_${c[0]}_${span([state.from, state.to])}`);
+  }
+
+  // One funder, or all funders together, in a country: one line per source.
+  // Each line stops at its source's last year.
+  function renderCountrySources(c, ci, vi) {
+    const all = state.ctyFunder === "all", fi = all ? -1 : +state.ctyFunder;
+    const who = all ? "all funders" : M.funders[fi];
+    let lo = Infinity, hi = -Infinity;
+    M.sources.forEach(x => { lo = Math.min(lo, COV[x][0]); hi = Math.max(hi, COV[x][1]); });
+    const r = [Math.max(state.from, lo), Math.min(state.to, hi)];
+    if (r[0] > r[1]) { showNotes("cty-note", []); document.getElementById("cty-chart-title").textContent = `Health aid to ${c[1]}, in each source`;
+      drawOrEmpty("cty-chart", "cty-empty", [], null, "No data for the selected years."); return; }
+    const ys = seq(r[0], r[1]);
+    const series = M.sources.map(() => ys.map(() => null));
+    for (const row of ROWS) {
+      if (row[3] !== ci || (!all && row[1] !== fi) || row[4] < r[0] || row[4] > r[1]) continue;
+      const k = row[4] - r[0];
+      series[row[0]][k] = (series[row[0]][k] || 0) + row[vi];
+    }
+    if (state.perPerson) series.forEach(sr => sr.forEach((v, k) => { const p = pop(ci, ys[k]); sr[k] = v != null && p ? v / p : null; }));
+    const any = series.some(sr => sr.some(v => v != null));
+    // Notes follow the years in view, and only when there is something to draw
+    const notes = [];
+    if (any) {
+      M.sources.forEach(x => {
+        if (COV[x][1] < r[1]) notes.push(`${x} has no country-level data after ${COV[x][1]}.`);
+        if (COV[x][0] > r[0]) notes.push(`${x} has no country-level data before ${COV[x][0]}.`);
+      });
+      if (iatiRecentNote(r)) notes.push(iatiRecentNote(r, "dotted line"));
+      if (state.perPerson) notes.push("Per person divides each year's health aid by the UN's population estimate for that year (World Population Prospects 2024).");
+      const pn = pppNote(ROWS.filter(row => row[3] === ci && row[4] >= r[0] && row[4] <= r[1]));
+      if (pn) notes.push(pn);
+      if (all) notes.push("This adds funders together. In IATI, money passed through UN agencies can appear twice; the CRS and IHME are designed to avoid counting the same dollar twice.");
+      const gaps = M.sources.flatMap(x => (GAPS[x] || []).filter(gp => (all || gp.f === M.funders[fi]) && gp.to >= r[0] && gp.from <= r[1])
+        .map(gp => `${gp.text}`));
+      if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
+      // Only when Gavi, the Global Fund or IDA (or the chosen one of them) gave more than $1m through IHME in 2021-22
+      const covaxIdx = all ? COVAX_FUNDERS.map(f => M.funders.indexOf(f)) : (COVAX_FUNDERS.includes(M.funders[fi]) ? [fi] : []);
+      let covaxMoney = 0;
+      for (const row of ROWS) {
+        if (row[3] === ci && row[0] === 2 && (row[4] === 2021 || row[4] === 2022) && row[4] >= r[0] && row[4] <= r[1] &&
+            covaxIdx.includes(row[1])) covaxMoney += row[vi];
+      }
+      if (covaxMoney > 1e6)
+        notes.push("IHME's 2021–22 figures most likely include COVAX vaccines and other COVID-19 response.");
+    }
+    showNotes("cty-note", notes);
+    const chartEl = document.getElementById("cty-chart");
+    const narrow = isNarrow(chartEl);
+    const u = unitFor(Math.max(0, ...series.flat().filter(v => v != null)));
+    const traces = M.sources.flatMap((x, k) => {
+      if (!series[k].some(v => v != null)) return [];
+      const t = { type: "scatter", mode: "lines+markers", name: x, x: ys, y: series[k].map(v => v == null ? null : v / u.div),
+                  connectgaps: false, line: { color: SRC_COLORS[x], width: 3.5 }, marker: { size: 6 },
+                  text: series[k].map(v => state.perPerson ? fmtPP(v) : fmt(v)), hovertemplate: "%{x} · " + x + ": %{text}<extra></extra>" };
+      return k === 0 ? dotPartial(t, ys) : [t];
+    });
+    const label = `${all ? "All funders'" : who + "'s"} health aid to ${c[1]}${state.perPerson ? " per person" : ""}, in each source, ${span(r)}`;
+    CHART_SI["cty-chart"] = -1;
+    chartEl.setAttribute("aria-label", label);
+    CHART_SOURCES["cty-chart"] = M.sources.filter((x, k) => series[k].some(v => v != null));
+    CHART_TITLE["cty-chart"] = `${label} (${dollarsLabel()})`;
+    document.getElementById("cty-chart-title").textContent = label;
+    // Each source's line should run to that source's last year in view
+    const direct = !narrow && traces.filter(t => t.showlegend !== false).length <= DIRECT_LABEL_MAX &&
+      reachesEnd(traces, t => Math.min(r[1], COV[t.name][1]));
+    drawOrEmpty("cty-chart", "cty-empty", traces,
+      baseLayout({ xaxis: yearAxis(ys, -1, narrow), yaxis: moneyAxis(u, ppAxis(series)),
+                   showlegend: !direct, annotations: direct ? endLabels(traces) : [],
+                   legend: narrow ? { orientation: "h", y: -0.18, x: 0 } : { orientation: "v", x: 1.02, y: 1, xanchor: "left" },
+                   margin: { l: 64, r: narrow ? 16 : (direct ? 80 : 120), t: 10, b: 40 } }),
+      `None of the three sources records health aid from ${who} to ${c[1]} in ${span(r)}.`);
+  }
+
+  // Each funder in a country, in the selected source; years with no data are gaps, not zeros
+  function renderCountryFunders(c, ci, si, s, vi) {
+    const r = rangeFor(si);
+    if (!r) {
+      showNotes("cty-note", []);
+      document.getElementById("cty-chart-title").textContent = `${s}: health aid to ${c[1]} by funder`;
+      drawOrEmpty("cty-chart", "cty-empty", [], null, `${s}'s country-level data cover ${span(COV[s])}. Choose years in that range.`);
+      return;
+    }
+    const ys = seq(r[0], r[1]);
+    const series = M.funders.map(() => ys.map(() => null));
+    for (const row of ROWS) {
+      if (row[3] !== ci || row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
+      const k = row[4] - r[0];
+      series[row[1]][k] = (series[row[1]][k] || 0) + row[vi];
+    }
+    if (state.perPerson) series.forEach(sr => sr.forEach((v, k) => { const p = pop(ci, ys[k]); sr[k] = v != null && p ? v / p : null; }));
+    const has = f => series[M.funders.indexOf(f)].some(v => v != null);
+    const notes = [];
+    if (M.funders.some(has)) {
+      if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so the chart shows ${span(r)}.`);
+      if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "dotted lines"));
+      if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1])) notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
+      if (state.perPerson) notes.push("Per person divides each year's health aid by the UN's population estimate for that year (World Population Prospects 2024).");
+      const pn = pppNote(ROWS.filter(row => row[3] === ci && row[0] === si && row[4] >= r[0] && row[4] <= r[1]));
+      if (pn) notes.push(pn);
+      const gaps = (GAPS[s] || []).filter(gp => gp.to >= r[0] && gp.from <= r[1] && has(gp.f)).map(gp => gp.text);
+      if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
+      const covaxYears = [2021, 2022].filter(y => y >= r[0] && y <= r[1]).map(y => y - r[0]);
+      const covaxMoney = COVAX_FUNDERS.reduce((a, f) => a + covaxYears.reduce((b, k) => b + (series[M.funders.indexOf(f)][k] || 0), 0), 0);
+      if (si === 2 && covaxMoney > 1e6)
+        notes.push("IHME's 2021–22 figures most likely include COVAX vaccines allocated to countries under Gavi, along with other COVID-19 response.");
+    }
+    showNotes("cty-note", notes);
+
+    const chartEl = document.getElementById("cty-chart");
+    const narrow = isNarrow(chartEl);
+    const u = unitFor(Math.max(0, ...series.flat().filter(v => v != null)));
+    const traces = M.funders.flatMap((f, i) => {
+      if (!series[i].some(v => v != null)) return [];
+      const t = { type: "scatter", mode: "lines+markers", name: f, x: ys, y: series[i].map(v => v == null ? null : v / u.div),
+                  connectgaps: false, line: { color: FUNDER_COLORS[f], width: 2.5 }, marker: { size: 5 },
+                  text: series[i].map(v => state.perPerson ? fmtPP(v) : fmt(v)), hovertemplate: "%{x} · " + f + ": %{text}<extra></extra>" };
+      return si === 0 ? dotPartial(t, ys) : [t];
+    });
+    const label = `${s}: health aid to ${c[1]}${state.perPerson ? " per person" : ""} by funder, ${span(r)}`;
+    CHART_SI["cty-chart"] = si;
+    chartEl.setAttribute("aria-label", label);
+    CHART_SOURCES["cty-chart"] = [s];
+    CHART_TITLE["cty-chart"] = `${label} (${dollarsLabel()})`;
+    document.getElementById("cty-chart-title").textContent = label;
+    const direct = !narrow && traces.filter(t => t.showlegend !== false).length <= DIRECT_LABEL_MAX &&
+      reachesEnd(traces, () => r[1]);
+    drawOrEmpty("cty-chart", "cty-empty", traces,
+      baseLayout({
+        showlegend: !direct, annotations: direct ? endLabels(traces) : [],
+        xaxis: yearAxis(ys, si, narrow), yaxis: moneyAxis(u, ppAxis(series)),
+        legend: narrow ? { orientation: "h", y: -0.18, x: 0, font: { size: 11 }, itemwidth: 30 } : { orientation: "v", x: 1.02, y: 1, xanchor: "left" },
+        // room for the longest funder name ("United Kingdom") beside the chart
+        margin: { l: 64, r: narrow ? 16 : (direct ? 140 : 180), t: 10, b: 40 }
+      }),
+      `${s} has no health aid from these funders to ${c[1]} in ${span(r)}.`);
+  }
+
+  // Table: totals in each source over the years all three cover, with an all-funder row
+  function renderCountryTable(c, ci, si, vi) {
+    const o = overlap();
+    const title = document.getElementById("cty-table-title");
+    if (!o) {
+      title.textContent = "Total by funder, in each source";
+      document.getElementById("cty-table").innerHTML =
+        `<tbody><tr><td class="dim">The three sources only overlap in ${span([Math.max(...M.sources.map(x => COV[x][0])), Math.min(...M.sources.map(x => COV[x][1]))])}. Choose years in that range to compare them.</td></tr></tbody>`;
+      return;
+    }
+    title.textContent = `${state.perPerson ? "Per person per year" : "Total"} by funder, in each source, ${span(o)}`;
+    const word = state.perPerson ? "Averages" : "Totals";
+    document.getElementById("cty-table-period").textContent = (o[0] === state.from && o[1] === state.to)
+      ? `${word} cover ${span(o)}.`
+      : `${word} cover ${span(o)}, the years all three sources have, so the columns can be compared. The chart above shows each source's own years.`;
+    const totals = M.funders.map(() => M.sources.map(() => null));
+    for (const row of ROWS) {
+      if (row[3] !== ci || row[4] < o[0] || row[4] > o[1]) continue;
+      totals[row[1]][row[0]] = (totals[row[1]][row[0]] || 0) + row[vi];
+    }
+    let allRow = M.sources.map((x, k) => totals.some(t => t[k] != null) ? totals.reduce((a, t) => a + (t[k] || 0), 0) : null);
+    // Per person per year: the money over the years divided by the population summed over the same years
+    let popSum = 0; for (let y = o[0]; y <= o[1]; y++) popSum += pop(ci, y) || 0;
+    const show = v => state.perPerson ? (v == null || !popSum ? null : v / popSum) : v;
+    const fmtCell = v => v == null || v === 0 ? dash : (state.perPerson ? fmtPP(v) : fmt(v));
+    totals.forEach((t, i) => { totals[i] = t.map(show); });
+    allRow = allRow.map(show);
+    const pick = state.ctyMode === "sources" ? state.ctyFunder : null;
+    const cols = M.sources.map((x, k) => `<col${state.ctyMode === "funders" && k === si ? ' class="current"' : ""}>`).join("");
+    const head = `<colgroup><col>${cols}</colgroup><thead><tr><th>Funder</th>` +
+      M.sources.map(x => `<th class="num"><span class="swatch" style="background:${SRC_COLORS[x]}"></span>${x}</th>`).join("") + "</tr></thead>";
+    const body = M.funders.map((f, i) => totals[i].some(v => v != null) ?
+      `<tr${pick !== null && pick !== "all" && +pick === i ? ' class="selected"' : ""}><td><span class="swatch" style="background:${FUNDER_COLORS[f]}"></span>${esc(f)}</td>` +
+      totals[i].map(v => `<td class="num">${fmtCell(v)}</td>`).join("") + "</tr>" : "").join("");
+    const totalRow = body ? `<tr class="total${pick === "all" ? " selected" : ""}"><td>All funders (IATI may double count)</td>` +
+      allRow.map(v => `<td class="num">${fmtCell(v)}</td>`).join("") + "</tr>" : "";
+    document.getElementById("cty-table").innerHTML = head +
+      `<tbody>${body ? body + totalRow : '<tr><td colspan="4" class="dim">No health aid recorded for this period.</td></tr>'}</tbody>`;
+    const out = v => v == null ? "" : state.perPerson ? v.toFixed(3) : Math.round(v);
+    setCSV("country", ["iso3", "country", "years", "dollars", "measure", "funder", ...M.sources],
+      M.funders.map((f, i) => [c[0], c[1], span(o), dollarsKey(), state.perPerson ? "per_person_per_year" : "total", f, ...totals[i].map(out)])
+        .concat([[c[0], c[1], span(o), dollarsKey(), state.perPerson ? "per_person_per_year" : "total", "All funders", ...allRow.map(out)]]),
+      `country_${c[0]}_${span(o)}_${state.dollars}${state.perPerson ? "_per_person" : ""}`);
+  }
+
+  // ---- Compare sources ------------------------------------------------------------------
+  // Funders with any IATI money outside country totals (d-portal returns it only for some)
+  const iatiOutside = new Set(OUT.filter(r => r[0] === 0).map(r => r[1]));
+
+  function renderSources() {
+    const vi = valIdx(), oi = outIdx(), o = overlap();
+    const period = document.getElementById("src-period");
+    if (!o) {
+      period.textContent = `The three sources only overlap in ${span([Math.max(...M.sources.map(x => COV[x][0])), Math.min(...M.sources.map(x => COV[x][1]))])}. Choose years in that range to compare them.`;
+      drawOrEmpty("src-chart", "src-empty", [], null, "No years in common for this selection.");
+      document.getElementById("src-table").innerHTML = "";
+      return;
+    }
+    const clipped = o[0] !== state.from || o[1] !== state.to;
+    period.textContent = `Totals for ${span(o)}, the years all three sources cover` +
+      (clipped ? " within your selection." : ".") + " Each source's country-level data run to " +
+      M.sources.map(x => `${x} ${COV[x][1]}`).join(", ") + ".";
+
+    const pnC = pppNote(ROWS.filter(r => r[4] >= o[0] && r[4] <= o[1]));
+    showNotes("src-note", pnC ? [pnC] : []);
+    const inC = M.funders.map(() => M.sources.map(() => 0));
+    const outC = M.funders.map(() => M.sources.map(() => 0));
+    for (const r of ROWS) if (r[4] >= o[0] && r[4] <= o[1]) inC[r[1]][r[0]] += r[vi];
+    for (const r of OUT) if (r[2] >= o[0] && r[2] <= o[1]) outC[r[1]][r[0]] += r[oi];
+    // Money outside countries has no recipient, so no PPP factor
+    if (state.dollars === "ppp") outC.forEach(f => f.fill(null));
+
+    const order = M.funders.map((_, i) => i).sort((a, b) => inC[b][1] - inC[a][1]);
+    const u = unitFor(Math.max(0, ...inC.flat()));
+    const traces = M.sources.map((s, si) => ({
+      type: "bar", orientation: "h", name: s, y: order.map(i => M.funders[i]),
+      x: order.map(i => inC[i][si] / u.div), marker: { color: SRC_COLORS[s] },
+      text: order.map(i => fmt(inC[i][si])), textposition: "none",
+      hovertemplate: "%{y} · " + s + ": %{text}<extra></extra>"
+    }));
+    CHART_SOURCES["src-chart"] = M.sources;
+    CHART_SI["src-chart"] = -1;
+    const srcNarrow = isNarrow(document.getElementById("src-chart"));
+    CHART_TITLE["src-chart"] = `Health aid to countries by funder and source, ${span(o)} (${dollarsLabel()})`;
+    drawOrEmpty("src-chart", "src-empty", traces, baseLayout({
+      // on a phone, a strip above the bars keeps the camera button off the first bar
+      barmode: "group", margin: { l: 120, r: 16, t: srcNarrow ? 34 : 10, b: 40 },
+      xaxis: moneyAxis(u), yaxis: { autorange: "reversed", fixedrange: true },
+      legend: { orientation: "h", y: -0.08, x: 0 }
+    }), "");
+
+    const ratio = (a, b) => (a && b) ? (a / b).toFixed(2) : dash;
+    // In PPP there's no figure for money outside countries (no recipient, so no PPP factor), so those columns go
+    const showOut = state.dollars !== "ppp";
+    document.getElementById("src-footnote").textContent = showOut
+      ? "* IATI's money outside country totals is only available for the US and IDA, because d-portal's country totals don't return regional money; \"n/a\" marks the funders without it."
+      : "Money outside country totals isn't shown in PPP: it has no recipient country, so there's no PPP factor to apply.";
+    const head = `<thead><tr><th rowspan="2">Funder</th><th class="group" colspan="5">In country totals</th>` +
+      (showOut ? `<th class="group" colspan="3">Outside country totals</th>` : "") + `</tr><tr>` +
+      M.sources.map(s => `<th class="num">${s}</th>`).join("") +
+      `<th class="num">IATI ÷ CRS</th><th class="num">IHME ÷ CRS</th>` +
+      (showOut ? M.sources.map(s => `<th class="num">${s}${s === "IATI" ? "*" : ""}</th>`).join("") : "") + "</tr></thead>";
+    const body = order.map(i => `<tr><td><span class="swatch" style="background:${FUNDER_COLORS[M.funders[i]]}"></span>${esc(M.funders[i])}</td>` +
+      inC[i].map(v => `<td class="num">${v ? fmt(v) : dash}</td>`).join("") +
+      `<td class="num">${ratio(inC[i][0], inC[i][1])}</td><td class="num">${ratio(inC[i][2], inC[i][1])}</td>` +
+      (showOut ? outC[i].map((v, si) => `<td class="num">${(si === 0 && !iatiOutside.has(i)) || v === null ? '<span class="dim">n/a</span>' : (v ? fmt(v) : dash)}</td>`).join("") : "") + "</tr>").join("");
+    // All funders together: the CRS and IHME count each dollar once; IATI can count earmarked money twice
+    const allIn = M.sources.map((_, k) => inC.reduce((a, f) => a + f[k], 0));
+    const allOut = M.sources.map((_, k) => outC.reduce((a, f) => a + f[k], 0));
+    const totalRow = `<tr class="total"><td>All funders (IATI may double count)</td>` +
+      allIn.map(v => `<td class="num">${fmt(v)}</td>`).join("") +
+      `<td class="num">${ratio(allIn[0], allIn[1])}</td><td class="num">${ratio(allIn[2], allIn[1])}</td>` +
+      (showOut ? allOut.map((v, k) => `<td class="num">${k === 0 ? '<span class="dim">partial</span>' : fmt(v)}</td>`).join("") : "") + "</tr>";
+    document.getElementById("src-table").innerHTML = head + `<tbody>${body}${totalRow}</tbody>`;
+    setCSV("sources", ["years", "dollars", "funder", ...M.sources.map(x => x + "_in_countries"), ...M.sources.map(x => x + "_outside_countries")],
+      order.map(i => [span(o), dollarsKey(), M.funders[i], ...inC[i].map(Math.round),
+                      ...outC[i].map((v, k) => k === 0 && !iatiOutside.has(i) ? "" : Math.round(v))])
+        .concat([[span(o), dollarsKey(), "All funders", ...allIn.map(Math.round), "", ...allOut.slice(1).map(Math.round)]]),
+      `sources_${span(o)}_${state.dollars}`);
+  }
+
+  // Coverage grid: does each funder have health aid to any country, by source and year
+  function renderGrid() {
+    const has = M.sources.map(() => M.funders.map(() => allYears.map(() => 0)));
+    const vi = valIdx();
+    for (const r of ROWS) has[r[0]][r[1]][r[4] - allYears[0]] += r[vi];
+    document.getElementById("grid-key").innerHTML =
+      M.sources.map(x => `<span><i style="background:${SRC_COLORS[x]}"></i>${x}: reported</span>`).join("") +
+      '<span><i style="background:#E3ECEE;text-align:center;font-size:10px;line-height:12px">×</i>No data that year</span>' +
+      '<span><i style="background:radial-gradient(#A9C3C8 1px, #FFFFFF 1.3px) 0 0 / 5px 5px"></i>Beyond the source\'s coverage</span>' +
+      `<span><i style="background:repeating-linear-gradient(45deg,${SRC_COLORS.IATI} 0 3px,#FFFFFF 3px 5px)"></i>Partial year (IATI ${partialYear})</span>`;
+    const median = a => { const b = a.filter(v => v > 0).sort((p, q) => p - q); return b.length ? b[Math.floor((b.length - 1) / 2)] : 0; };
+    document.getElementById("grid").innerHTML = M.sources.map((x, si) =>
+      `<h3><span class="swatch" style="background:${SRC_COLORS[x]}"></span>${x}</h3>` +
+      `<table class="grid"><caption class="sr-only">Years in which each funder reports health aid to countries in ${x}</caption>` +
+      `<thead><tr><th scope="col">Funder</th>${allYears.map(y => `<th scope="col">${String(y).slice(2)}</th>`).join("")}</tr></thead><tbody>` +
+      M.funders.map((f, fi) => {
+        // Shade against the funder's typical (median) year in this source, so only thin years look pale
+        const mid = median(has[si][fi].filter((_, k) => allYears[k] >= COV[x][0] && allYears[k] <= COV[x][1] &&
+                                                       !(x === "IATI" && allYears[k] === partialYear)));
+        return `<tr><th scope="row">${esc(f)}</th>` + allYears.map((y, k) => {
+          if (y < COV[x][0] || y > COV[x][1]) return `<td class="cell out" title="${esc(f)}, ${y}: beyond ${x}'s coverage"><span class="sr-only">beyond coverage</span></td>`;
+          const v = has[si][fi][k];
+          if (!v) return `<td class="cell none" title="${esc(f)}, ${y}: no data">×<span class="sr-only"> no data</span></td>`;
+          if (x === "IATI" && y === partialYear)
+            return `<td class="cell" style="background:repeating-linear-gradient(45deg, ${SRC_COLORS[x]} 0 4px, #FFFFFF 4px 7px)" title="${esc(f)}, ${y} (partial year): ${fmt(v)}"><span class="sr-only">${fmt(v)}, partial year</span></td>`;
+          const op = mid > 0 ? (0.25 + 0.75 * Math.min(1, v / mid)).toFixed(2) : 1;
+          return `<td class="cell" style="background:${SRC_COLORS[x]};opacity:${op}" title="${esc(f)}, ${y}: ${fmt(v)}"><span class="sr-only">${fmt(v)}</span></td>`;
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table>").join("");
+  }
+
+  // ---- Share over time ---------------------------------------------------------------------
+  const shTarget = document.getElementById("sh-target"), shBasis = document.getElementById("sh-basis");
+  shTarget.value = state.shTarget; shBasis.value = state.shBasis;
+  shTarget.addEventListener("change", e => { state.shTarget = e.target.value; render(); });
+  shBasis.addEventListener("change", e => { state.shBasis = e.target.value; render(); });
+  const shFocus = document.getElementById("sh-focus");
+  shFocus.innerHTML = '<option value="none">None (all funders equally)</option>' + M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  shFocus.value = state.shFocus;
+  shFocus.addEventListener("change", e => { state.shFocus = e.target.value === "none" ? "none" : +e.target.value; render(); });
+  const SMALL_YEAR = 2e7;   // years under $20m are drawn hollow: shares swing on small amounts
+  const TARGETS = { low: "low-income countries", ida: "IDA-only countries", lowlmic: "low- and lower-middle-income countries",
+                    fcv: "fragile and conflict-affected countries", debt: "countries in or at high risk of debt distress" };
+
+  // Is a row's recipient in the target group, on the chosen classification?
+  function inTarget(r, basis) {
+    const now = basis === "now", c = C[r[3]];
+    const inc = now ? (c ? c[2] : -1) : r[7], lend = now ? (c ? c[3] : -1) : r[8];
+    if (state.shTarget === "low") return inc === 0;
+    if (state.shTarget === "lowlmic") return inc === 0 || inc === 1;
+    if (state.shTarget === "fcv") return now ? (c && c[4] === "Yes") : r[9] === 0;
+    if (state.shTarget === "debt") return debtIdx(r, basis) >= 2;  // High or In debt distress, that year or latest
+    return lend === 0;
+  }
+
+  function renderShare() {
+    const si = state.source, s = M.sources[si], vi = valIdx(), r = rangeFor(si);
+    const target = TARGETS[state.shTarget];
+    document.getElementById("sh-lede").textContent =
+      `Share of each funder's health aid to countries that went to ${target}, ${state.shBasis === "then" ? "classified as they were when the money was disbursed" : "on today's (FY27) classification"}. ` +
+      "Money outside country totals is left out of both sides.";
+    if (!r) {
+      showNotes("sh-note", []);
+      drawOrEmpty("sh-chart", "sh-empty", [], null, `${s}'s country-level data cover ${span(COV[s])}. Choose years in that range.`);
+      document.getElementById("sh-table").innerHTML = "";
+      return;
+    }
+    const ys = seq(r[0], r[1]);
+    const tot = M.funders.map(() => ys.map(() => 0)), tgt = M.funders.map(() => ys.map(() => 0));
+    const sumT = M.funders.map(() => 0), sumThen = M.funders.map(() => 0), sumNow = M.funders.map(() => 0);
+    for (const row of ROWS) {
+      if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
+      const k = row[4] - r[0], f = row[1], v = row[vi];
+      tot[f][k] += v; sumT[f] += v;
+      if (inTarget(row, state.shBasis)) tgt[f][k] += v;
+      if (inTarget(row, "then")) sumThen[f] += v;
+      if (inTarget(row, "now")) sumNow[f] += v;
+    }
+    const allTot = ys.map((_, k) => tot.reduce((a, f) => a + f[k], 0)), allTgt = ys.map((_, k) => tgt.reduce((a, f) => a + f[k], 0));
+
+    const notes = [];
+    if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so this view shows ${span(r)}.`);
+    if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "dotted lines"));
+    const shGaps = (GAPS[s] || []).filter(g => g.to >= r[0] && g.from <= r[1]).map(g => g.text);
+    if (shGaps.length) notes.push("Reporting gaps: " + shGaps.join("; ") + ".");
+    if (si === 0) notes.push("The dashed all-funder line adds funders together, so in IATI it can count money passed through UN agencies twice.");
+    if (state.shTarget === "debt") notes.push(HAS_DEBT_HISTORY
+      ? (state.shBasis === "then" ? DEBT_HISTORY_NOTE : `"Today" uses the IMF–World Bank rating as of ${M.debt_as_of || "the latest list"} for every year.`)
+      : `Debt risk is the IMF–World Bank rating as of ${M.debt_as_of || "the latest list"}, applied to every year, so "when disbursed" and "today" give the same result.`);
+    if (state.shTarget === "fcv" && (state.shBasis === "now" || r[1] >= 2026)) notes.push("From FY27, fragile status follows the World Bank's new FCV list, based on conflict-related deaths, so it isn't directly comparable with earlier years.");
+    if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1])) notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
+    const pnS = pppNote(ROWS.filter(row => row[0] === si && row[4] >= r[0] && row[4] <= r[1]));
+    if (pnS) notes.push(pnS);
+    notes.push("Hollow points mark years when a funder's health aid to countries was under $20m, where shares can swing on small amounts.");
+    if (state.shBasis === "now") notes.push("On today's classification, a falling share can simply mean countries have moved up an income group.");
+    showNotes("sh-note", notes);
+
+    const chartEl = document.getElementById("sh-chart");
+    const narrow = isNarrow(chartEl);
+    const share = (a, b) => b > 0 ? a / b : null;
+    const focus = state.shFocus === "none" ? null : +state.shFocus;
+    const traces = M.funders.flatMap((f, i) => {
+      if (!(sumT[i] > 0)) return [];
+      const dim = focus !== null && focus !== i;
+      const t = { type: "scatter", mode: "lines+markers", name: f, x: ys, y: ys.map((_, k) => share(tgt[i][k], tot[i][k])),
+        connectgaps: false, opacity: dim ? 0.2 : 1,
+        line: { color: FUNDER_COLORS[f], width: focus === i ? 3.5 : 2.2 },
+        marker: { size: 6, symbol: ys.map((_, k) => tot[i][k] < SMALL_YEAR ? "circle-open" : "circle") },
+        text: ys.map((_, k) => fmt(tot[i][k])),
+        hovertemplate: "%{x} · " + f + ": %{y:.1%} of %{text}<extra></extra>" };
+      return si === 0 ? dotPartial(t, ys) : [t];
+    });
+    traces.push({ type: "scatter", mode: "lines", name: "All funders", x: ys, y: ys.map((_, k) => share(allTgt[k], allTot[k])),
+                  line: { color: INK, width: 4, dash: "dash" }, hovertemplate: "%{x} · All funders: %{y:.1%}<extra></extra>" });
+    chartEl.setAttribute("aria-label", `Share of each funder's ${s} health aid going to ${target}, ${span(r)}`);
+    CHART_SOURCES["sh-chart"] = [s];
+    CHART_SI["sh-chart"] = si;
+    CHART_TITLE["sh-chart"] = `${s}: share of each funder's health aid to countries going to ${target} ` +
+      `(${state.shBasis === "then" ? "when disbursed" : "FY27"}), ${span(r)}`;
+    drawOrEmpty("sh-chart", "sh-empty", traces.length > 1 ? traces : [],
+      baseLayout({ xaxis: yearAxis(ys, si, narrow),
+                   yaxis: { showgrid: false, zeroline: false, tickformat: ".0%", range: [0, 1], fixedrange: true },
+                   legend: narrow ? { orientation: "h", y: -0.18, x: 0, font: { size: 11 }, itemwidth: 30 } : { orientation: "v", x: 1.02, y: 1, xanchor: "left" },
+                   margin: { l: 56, r: narrow ? 16 : 150, t: 10, b: 40 } }),
+      `${s} has no health aid to countries in ${span(r)}.`);
+
+    document.getElementById("sh-table-title").textContent = `Share going to ${target}, ${s}, ${span(r)}`;
+    const rowsT = M.funders.map((f, i) => ({ f, i, then: share(sumThen[i], sumT[i]), now: share(sumNow[i], sumT[i]), total: sumT[i] }))
+      .filter(x => x.total > 0).sort((a, b) => (b.then || 0) - (a.then || 0));
+    const allSum = sumT.reduce((a, b) => a + b, 0);
+    const allRow = { f: "All funders", then: share(sumThen.reduce((a, b) => a + b, 0), allSum), now: share(sumNow.reduce((a, b) => a + b, 0), allSum), total: allSum };
+    const p1 = v => v == null ? dash : (100 * v).toFixed(1) + "%";
+    document.getElementById("sh-table").innerHTML =
+      `<thead><tr><th>Funder</th><th class="num">When disbursed</th><th class="num">Today (FY27)</th><th class="num">Change</th><th class="num">Health aid to countries</th></tr></thead><tbody>` +
+      rowsT.concat([allRow]).map(x => `<tr class="${x.f === "All funders" ? "total" : ""}${focus !== null && x.i === focus ? " selected" : ""}"><td>${x.f === "All funders" ? "All funders" + (si === 0 ? " (may double count)" : "") : `<span class="swatch" style="background:${FUNDER_COLORS[x.f]}"></span>${esc(x.f)}`}</td>` +
+        `<td class="num">${p1(x.then)}</td><td class="num">${p1(x.now)}</td>` +
+        `<td class="num">${x.then != null && x.now != null ? ((x.now - x.then) * 100 >= 0 ? "+" : "") + ((x.now - x.then) * 100).toFixed(1) + " pts" : dash}</td>` +
+        `<td class="num">${fmt(x.total)}</td></tr>`).join("") + "</tbody>";
+    setCSV("share", ["source", "years", "target_group", "funder", "share_when_disbursed", "share_fy27", "health_aid_to_countries", "dollars"],
+      rowsT.concat([allRow]).map(x => [s, span(r), state.shTarget, x.f, x.then == null ? "" : x.then.toFixed(4), x.now == null ? "" : x.now.toFixed(4), Math.round(x.total), dollarsKey()]),
+      `share_${state.shTarget}_${state.shBasis}_${s}_${span(r)}_${state.dollars}`);
+  }
+
+  // ---- Footer -----------------------------------------------------------------------------
+  document.getElementById("footer").innerHTML =
+    `<p>Data built ${esc(M.built)} from the project's core table. Funders are defined by channel (the organization that ` +
+    `disbursed the money). Health means DAC sectors 121, 122, 123 and 130; the Global Fund, Gavi, WHO and UNAIDS count ` +
+    `all their spending as health. IATI figures are disbursements plus expenditures; CRS figures are ODA disbursements; ` +
+    `IHME figures are development assistance for health by channel, converted to current dollars with the US GDP deflator.</p>` +
+    `<p>Income and lending groups "when the money was disbursed" use the World Bank fiscal year starting in July of each ` +
+    `calendar year. Money that no source places in a single country is left out of the country views and shown separately ` +
+    `under Compare sources. A few values are negative (repayments or corrections) and are kept as reported.</p>`;
+
+  // Show the scroll cues only on tables that are wider than their box (the coverage grid has its own note)
+  function markScrollHints() {
+    document.querySelectorAll(".table-scroll:not(#grid)").forEach(box => {
+      const over = box.offsetParent !== null && box.scrollWidth > box.clientWidth + 2;
+      box.classList.toggle("overflows", over);
+      let hint = box.previousElementSibling;
+      if (!hint || !hint.classList.contains("scroll-hint")) {
+        hint = document.createElement("p");
+        hint.className = "scroll-hint";
+        hint.setAttribute("aria-hidden", "true");
+        hint.textContent = "Scroll sideways for more →";
+        box.parentNode.insertBefore(hint, box);
+      }
+      hint.classList.toggle("show", over);
+    });
+  }
+  function render() {
+    document.getElementById("source-set").disabled =
+      state.tab === "sources" || (state.tab === "country" && state.ctyMode === "sources");
+    if (state.tab === "income") renderIncome();
+    else if (state.tab === "share") renderShare();
+    else if (state.tab === "country") renderCountry();
+    else { renderSources(); renderGrid(); }
+    writeHash();
+    requestAnimationFrame(markScrollHints);
+  }
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 200); });
+  // Set every control from the state, e.g. after a link with different settings is opened
+  function syncControls() {
+    seg.querySelectorAll("input").forEach(i => { i.checked = +i.value === state.source; });
+    dollarsSel.value = state.dollars; fromSel.value = state.from; toSel.value = state.to;
+    incFunder.value = state.funder; incGroup.value = state.groupby; incBasis.value = state.basis;
+    ctySel.value = state.country; ctyMode.value = state.ctyMode; ctyFunder.value = state.ctyFunder;
+    shTarget.value = state.shTarget; shBasis.value = state.shBasis; shFocus.value = state.shFocus;
+    ctyMeasure.value = state.perPerson ? "pp" : "total";
+  }
+  // Once the page is hosted (for example on GitHub Pages), put its address here so copied links work for others
+  const PUBLISHED_URL = "";
+  const copyBtn = document.getElementById("copy-link");
+  copyBtn.addEventListener("click", () => {
+    writeHash();
+    const local = location.protocol === "file:" && !PUBLISHED_URL;
+    const link = PUBLISHED_URL ? PUBLISHED_URL + location.hash : location.href;
+    const done = () => {
+      copyBtn.textContent = local ? "Copied (this link only opens on your computer)" : "Link copied";
+      setTimeout(() => { copyBtn.textContent = "Copy link to this view"; }, 3000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => window.prompt("Copy this link:", link));
+    else window.prompt("Copy this link:", link);
+  });
+  window.addEventListener("hashchange", () => {
+    readHash(); syncControls(); selectTab(document.getElementById("tab-" + state.tab));
+  });
+
+  // Open on the tab saved in the address (this also draws it)
+  selectTab(document.getElementById("tab-" + state.tab));
+})();
+</script>
+</body>
+</html>
