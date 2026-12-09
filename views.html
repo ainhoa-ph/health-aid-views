@@ -264,9 +264,9 @@
 <div class="wrap">
   <header>
     <h1>Where Does Health Aid Go?</h1>
-    <p class="lede">Health aid from <span id="lede-funders">11</span> funders by recipient country, income group and year,
-      <span id="lede-years">2015–2026</span>, drawn from IATI, the OECD CRS and IHME. Internal draft: see the data dictionary
-      for definitions, known gaps and how the sources differ.</p>
+    <p class="lede">Health aid from <span id="lede-funders">11</span> funders by recipient country, income group, and year,
+      <span id="lede-years">2015–2026</span>, drawn from IATI, the OECD CRS, and IHME. Internal draft: see the data dictionary
+      for definitions, known gaps, and how the sources differ.</p>
   </header>
 
   <div class="controls" role="group" aria-label="Settings for all views">
@@ -441,7 +441,7 @@
     </section>
 
     <section id="fd-policy" hidden>
-      <h2 class="section" id="fd-policy-title">Eligibility, allocation and transition</h2>
+      <h2 class="section" id="fd-policy-title">Eligibility, allocation, and transition</h2>
       <p class="period" id="fd-policy-intro"></p>
       <div class="policy-grid" id="fd-policy-cards"></div>
       <p class="policy-src" id="fd-policy-src"></p>
@@ -539,10 +539,10 @@
       <div class="controls">
         <label class="field">Funder
           <select id="act-funder" class="narrow">
-            <option value="all">Global Fund, Gavi and IDA (health)</option>
+            <option value="all">Global Fund, Gavi, and IDA (Health)</option>
             <option value="Global Fund">Global Fund</option>
             <option value="Gavi">Gavi</option>
-            <option value="IDA">IDA (health)</option>
+            <option value="IDA">IDA (Health)</option>
           </select>
         </label>
       </div>
@@ -571,7 +571,7 @@
       <button class="dl" data-csv="sources">Download CSV</button>
     </div>
     <div class="table-scroll"><table id="src-table"></table></div>
-    <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA (health), because d-portal's
+    <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA (Health), because d-portal's
       country totals don't return regional money; "n/a" marks the funders without it.</p>
 
     <section id="ad-block" hidden>
@@ -608,8 +608,8 @@
           Earmarked money they receive is reported by the donor; this page credits it to the agency.</li>
         <li><b>IATI can count earmarked money twice,</b> once as the donor's disbursement to an agency and again as that
           agency's expenditure. This page doesn't remove that double counting.</li>
-        <li><b>Money outside country totals</b> is regional, global or "developing countries, unspecified". IATI returns
-          almost none of it except for the US and IDA (health), so its column is mostly blank.</li>
+        <li><b>Money outside country totals</b> is regional, global, or "developing countries, unspecified". IATI returns
+          almost none of it except for the US and IDA (Health), so its column is mostly blank.</li>
         <li><b>Coverage differs by year:</b> IHME's country-level data end in 2023, the CRS in 2024, and IATI's latest year
           is partial.</li>
       </ul>
@@ -629,9 +629,9 @@
   }
   const M = V.meta;
   // IDA counts only its health sectors (DAC 121, 122, 123 and 130), so it is labeled that way everywhere
-  const IDA_LABEL = "IDA (health)";
+  const IDA_LABEL = "IDA (Health)";
   M.funders = M.funders.map(f => f === "IDA" ? IDA_LABEL : f);
-  const fname = x => x === "IDA" ? IDA_LABEL : x;   // older links and menus still say "IDA"
+  const fname = x => x === "IDA" || x === "IDA (health)" ? IDA_LABEL : x;   // older links and menus still say "IDA" or "IDA (health)"
   const ROWS = V.rows;          // [source, funder, agency, country, year, current, constant, income_then, lending_then]
   const OUT = V.outside;        // [source, funder, year, current, constant]
   const C = V.countries;        // [iso3, name, income_now, lending_now, fcv_now]
@@ -673,7 +673,7 @@
 
   // CGD palette, in CGD's order: teal, gold, blue, light blue, light gold, teal gray
   const CGD = { teal: "#006970", gold: "#FFB52C", blue: "#2D99B5", lightBlue: "#BFDEE0", lightGold: "#FEE8BF", tealGray: "#85A5AD",
-                darkTeal: "#0B4C5B", darkGray: "#394649", lightGray: "#DFE0E2", red: "#D15553", green: "#00896C" };
+                darkTeal: "#0B4C5B", tealBlack: "#1A272A", darkGray: "#394649", lightGray: "#DFE0E2", red: "#D15553", green: "#00896C" };
   const INK = "#1A272A";     // CGD Teal Black: axis data, notes, axis lines
   const FONT = '"Sofia Pro", "Sofia Sans", system-ui, sans-serif';
   // The three sources take CGD's first three data colors; no funder uses them, so an IATI bar never reads as one funder's money
@@ -690,7 +690,8 @@
   // Income and lending groups are ordered, so they run on a scale from CGD teal (poorest) to light blue;
   // "Not classified" stands apart in CGD gold
   // Ordered groups follow CGD's sequential order, darkest for the poorest: Teal, Light Teal, Blue, Light Blue
-  const GROUP_COLORS = [CGD.darkTeal, CGD.teal, CGD.blue, CGD.lightBlue];   // low, lower-middle, upper-middle, high
+  // Low, lower-middle, upper-middle, high: CGD's sequential ramp, skipping Teal so that low and lower-middle stay apart
+  const GROUP_COLORS = [CGD.tealBlack, CGD.teal, CGD.blue, CGD.lightBlue];
   const NOT_CLASSIFIED = CGD.tealGray;
 
   // Known reporting gaps, from the data dictionary
@@ -715,7 +716,7 @@
     if (fs.includes("Global Fund")) parts.push("the Global Fund's COVID-19 Response Mechanism" + (overTime ? " (much of its 2021 peak)" : ""));
     if (fs.includes(IDA_LABEL)) parts.push("IDA's COVID-19 financing");
     let t = "IHME codes part of its 2020–23 figures as COVID-19 response" + (parts.length ? ", including " + list(parts) : "") + ".";
-    if (fs.includes("Global Fund")) t += " The Global Fund added this money to its regular grants, so in IATI it sits within its HIV, TB and malaria grants.";
+    if (fs.includes("Global Fund")) t += " The Global Fund added this money to its regular grants, so in IATI it sits within its HIV, TB, and malaria grants.";
     return t;
   }
   const partialYear = COV.IATI ? COV.IATI[1] : null;
@@ -833,7 +834,7 @@
   const N_IN = M.sources.map((_, si) => new Set(ROWS.filter(r => r[0] === si).map(r => r[1])).size);
   const fundersIn = si => N_IN[si] === M.funders.length ? `the ${N_IN[si]} funders` : `the ${N_IN[si]} funders with ${M.sources[si]} data`;
   const span = r => r[0] === r[1] ? String(r[0]) : r[0] + "–" + r[1];
-  const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1];   // with a serial comma
 
   // Years the selected range and a source's country-level data have in common
   function rangeFor(si) {
@@ -879,16 +880,16 @@
   const CHART_SI = {};   // which source a chart shows (0 IATI, 1 CRS, 2 IHME, -1 all), for year labels in exports
   const SOURCE_NAMES = { IATI: "IATI (d-portal)", CRS: "OECD CRS", IHME: "IHME DAH" };
   const sourceLine = list => "Source: CGD analysis of " +
-    (list.length > 1 ? list.slice(0, -1).map(x => SOURCE_NAMES[x]).join(", ") + " and " + SOURCE_NAMES[list[list.length - 1]] : SOURCE_NAMES[list[0]]) +
+    (list.length > 1 ? list.slice(0, -1).map(x => SOURCE_NAMES[x]).join(", ") + (list.length > 2 ? "," : "") + " and " + SOURCE_NAMES[list[list.length - 1]] : SOURCE_NAMES[list[0]]) +
     " data. Internal draft.";
   // CGD chart titles are in Title Case; short words stay lower case, and acronyms and codes stay as they are
   const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "vs", "per", "from", "with"]);
   function titleCase(t) {
     return t.split(" ").map((w, i) => {
-      if (/[A-Z]{2,}|\d/.test(w) || /^[A-Z]/.test(w)) return w;          // IATI, FY27, 2015–2023, names
+      if (/[A-Z]{2,}|\d/.test(w) || /^\(?[A-Z]/.test(w)) return w;      // IATI, FY27, 2015–2023, names, (Health)
       if (i > 0 && SMALL.has(w.replace(/[^a-z]/g, ""))) return w;
       return w.split("-").map(p => p.replace(/[a-z]/, ch => ch.toUpperCase())).join("-");   // also after "("
-    }).join(" ").replace("IDA (Health)", "IDA (health)");
+    }).join(" ");
   }
   // Break long text into lines for chart annotations, which don't wrap on their own
   function wrapText(text, width) {
@@ -1166,7 +1167,7 @@
       return { names: ["Fragile or conflict-affected", "Not fragile", "No data"], colors: [CGD.darkTeal, CGD.lightBlue, NOT_CLASSIFIED] };
     if (state.groupby === "debt")
       return { names: DEBT_ORDER.map(d => d === "In debt distress" ? d : d + " risk").concat(["Not rated"]),
-               colors: [CGD.darkTeal, CGD.teal, CGD.blue, CGD.lightBlue, NOT_CLASSIFIED] };
+               colors: [CGD.tealBlack, CGD.teal, CGD.blue, CGD.lightBlue, NOT_CLASSIFIED] };
     const levels = state.groupby === "income" ? M.income_levels : M.lending_levels;
     const other = state.groupby === "income" ? "Not classified" : "Not an IDA or IBRD borrower";
     return { names: levels.concat([other]), colors: GROUP_COLORS.slice(0, levels.length).concat([NOT_CLASSIFIED]) };
@@ -1195,8 +1196,8 @@
     if (basis === "then" && HAS_DEBT_HISTORY) { const v = ctxVal(r[3], r[4], "debt_then"); return v == null ? -1 : v; }
     const c = C[r[3]]; return c ? c[5] : -1;
   }
-  const DEBT_HISTORY_NOTE = "Ratings by year come from the IMF list nearest the end of each year. The 2015, 2016 and 2018 lists date " +
-    "from February 2015, April 2016 and January 2018, so those years partly reflect the year before. Only countries eligible for the " +
+  const DEBT_HISTORY_NOTE = "Ratings by year come from the IMF list nearest the end of each year. The 2015, 2016, and 2018 lists date " +
+    "from February 2015, April 2016, and January 2018, so those years partly reflect the year before. Only countries eligible for the " +
     "IMF's concessional lending are rated; the rest are \"Not rated\".";
   const GROUP_WORD = { income: "income group", lending: "lending group", fcv: "fragile status", debt: "debt risk", sov: "sovereign stress risk" };
   const MAC_NOTE = "Risk of sovereign stress is the IMF's rating for countries with market access, from the summary table of each " +
@@ -1499,7 +1500,7 @@
   // Funder names as they read in a sentence, and their possessive ("the United States'", "IDA's")
   const theName = f => ({ "Global Fund": "the Global Fund", "United States": "the United States",
                           "United Kingdom": "the United Kingdom" })[f] || f;
-  // "IDA (health)'s" reads badly, and the phrase after it always says "health", so it becomes "IDA's"
+  // "IDA (Health)'s" reads badly, and the phrase after it always says "health", so it becomes "IDA's"
   const poss = n => n === IDA_LABEL ? "IDA's" : /(States|[A-Z]S)$/.test(n) ? n + "'" : n + "'s";
   const capFirst = t => t ? t[0].toUpperCase() + t.slice(1) : t;
   const GROUP_NAMES = () => M.income_levels.concat(["Not classified"]);
@@ -1509,9 +1510,9 @@
   const POLICIES = {
     "Global Fund": {
       cards: [
-        ["Eligibility", "Set for each disease (HIV, TB and malaria) by income and disease burden, with income measured as the three-year average of GNI per capita. Low- and lower-middle-income countries are eligible whatever their burden, except for malaria once certified malaria-free. Upper-middle-income countries need a high burden of that disease and, for HIV, a place on the OECD DAC list of aid recipients; small states eligible for IDA are an exception. High-income countries and members of the OECD DAC aren't eligible. The 2026 eligibility list covers the 2026–2028 allocation period, and being eligible doesn't guarantee an allocation."],
-        ["Allocation", "Set every three years after the replenishment. Of $12.64 billion pledged for 2026–2028, $10.78 billion goes to country allocations. A formula splits the money across diseases (49.6% HIV, 18.6% TB and 31.8% malaria at this funding level, though the final split moved about 1% toward malaria to limit cuts in lower-income countries), then across countries by disease burden, giving more to countries with lower GNI per capita for the same burden. Each component gets at least $500,000, and caps keep any component under 10% of its disease's funds and any country under 7.5% of the total. The results are then adjusted for other external financing and to smooth changes from the last cycle, and reviewed by the Secretariat."],
-        ["Transition and co-financing", "A disease component leaves Global Fund support when it becomes ineligible, transitions voluntarily or receives the final allocation under a set timeline. A component with a grant that becomes ineligible can get one final transition grant, unless the country has become high-income or joined the OECD DAC. Timelines published in April 2026 make 2026–2028 the final allocation for 63 components in 35 countries and 3 multi-country grants, and 2029–2031 for 21 components in 12 countries. Countries also co-finance: at least 15% of each allocation depends on meeting their domestic financing commitments."]
+        ["Eligibility", "Set for each disease (HIV, TB, and malaria) by income and disease burden, with income measured as the three-year average of GNI per capita. Low- and lower-middle-income countries are eligible whatever their burden, except for malaria once certified malaria-free. Upper-middle-income countries need a high burden of that disease and, for HIV, a place on the OECD DAC list of aid recipients; small states eligible for IDA are an exception. High-income countries and members of the OECD DAC aren't eligible. The 2026 eligibility list covers the 2026–2028 allocation period, and being eligible doesn't guarantee an allocation."],
+        ["Allocation", "Set every three years after the replenishment. Of $12.64 billion pledged for 2026–2028, $10.78 billion goes to country allocations. A formula splits the money across diseases (49.6% HIV, 18.6% TB, and 31.8% malaria at this funding level, though the final split moved about 1% toward malaria to limit cuts in lower-income countries), then across countries by disease burden, giving more to countries with lower GNI per capita for the same burden. Each component gets at least $500,000, and caps keep any component under 10% of its disease's funds and any country under 7.5% of the total. The results are then adjusted for other external financing and to smooth changes from the last cycle, and reviewed by the Secretariat."],
+        ["Transition and co-financing", "A disease component leaves Global Fund support when it becomes ineligible, transitions voluntarily, or receives the final allocation under a set timeline. A component with a grant that becomes ineligible can get one final transition grant, unless the country has become high-income or joined the OECD DAC. Timelines published in April 2026 make 2026–2028 the final allocation for 63 components in 35 countries and 3 multi-country grants, and 2029–2031 for 21 components in 12 countries. Countries also co-finance: at least 15% of each allocation depends on meeting their domestic financing commitments."]
       ],
       src: [
         ["Eligibility Policy (2024)", "https://resources.theglobalfund.org/media/7443/core_eligibility_policy_en.pdf"],
@@ -1525,8 +1526,8 @@
     },
     "Gavi": {
       cards: [
-        ["Eligibility", "Based on income alone. A country can apply for new vaccine and health systems support if its latest GNI per capita is at or below Gavi's threshold, which the Board raised to $2,300 for 2026 (it is normally adjusted for inflation each year). Of the 56 countries eligible in 2026, 26 are in initial self-financing (below the World Bank's low-income line), 23 in preparatory transition and 7 in accelerated transition. Countries that have transitioned or were never eligible can get more limited catalytic support if they are IDA-eligible or their income is at or below the lower-middle-income ceiling."],
-        ["Allocation", "Gavi 6.0 (2026–2030) is budgeted at about $10.2 billion, down from the $11.9 billion planned before pledges fell short. Since July 2026, each eligible country has a five-year vaccine budget: a guaranteed part for existing programs and planned introductions, and a discretionary part, set by a needs-based formula, that it can spend across eligible vaccines. Cash support for health systems, cold chain and technical assistance (about $1.5 billion) is allocated by a formula that takes account of health system performance, financial capacity and population."],
+        ["Eligibility", "Based on income alone. A country can apply for new vaccine and health systems support if its latest GNI per capita is at or below Gavi's threshold, which the Board raised to $2,300 for 2026 (it is normally adjusted for inflation each year). Of the 56 countries eligible in 2026, 26 are in initial self-financing (below the World Bank's low-income line), 23 in preparatory transition, and 7 in accelerated transition. Countries that have transitioned or were never eligible can get more limited catalytic support if they are IDA-eligible or their income is at or below the lower-middle-income ceiling."],
+        ["Allocation", "Gavi 6.0 (2026–2030) is budgeted at about $10.2 billion, down from the $11.9 billion planned before pledges fell short. Since July 2026, each eligible country has a five-year vaccine budget: a guaranteed part for existing programs and planned introductions, and a discretionary part, set by a needs-based formula, that it can spend across eligible vaccines. Cash support for health systems, cold chain, and technical assistance (about $1.5 billion) is allocated by a formula that takes account of health system performance, financial capacity, and population."],
         ["Transition and co-financing", "Governments co-finance vaccines from the start, and their share rises with income: in preparatory transition it grows by 15% a year after a grace year (and, under the policy taking effect in January 2027, stops rising at 80%). A country enters accelerated transition once both its latest and its three-year average GNI per capita exceed the threshold and it pays at least 35% of vaccine costs. Over the next eight years (12 for small island developing states) its share rises to 100%, after which it is fully self-financing and can no longer apply for new support."]
       ],
       src: [
@@ -1539,10 +1540,10 @@
       ]
     },
     [IDA_LABEL]: {
-      intro: "IDA has no separate health policies: each country decides how much of its IDA financing goes to health, so these rules shape IDA (health) through the country's overall envelope.",
+      intro: "IDA has no separate health policies: each country decides how much of its IDA financing goes to health, so these rules shape IDA (Health) through the country's overall envelope.",
       cards: [
         ["Eligibility", "IDA lends to countries whose GNI per capita is below its operational cutoff ($1,365 in fiscal 2027) or that lack the creditworthiness to borrow from IBRD. Countries that meet both tests are IDA-only. Small island economies have an exception that keeps them eligible above the cutoff. In IDA21 (fiscal 2026–2028), 78 countries are eligible."],
-        ["Allocation", "IDA21 provides about $100 billion over fiscal 2026–2028, of which $67 billion goes to country allocations. Most of that ($58 billion) is shared by the performance-based allocation, which rises with population and steeply with the country performance rating (mostly the CPIA), and falls slightly as GNI per capita rises. The FCV envelope ($8.8 billion) adds top-ups for countries affected by fragility, conflict and violence. Terms depend on debt risk: IDA-only countries at high risk of debt distress can receive grants, with a 10% volume discount except for small states."],
+        ["Allocation", "IDA21 provides about $100 billion over fiscal 2026–2028, of which $67 billion goes to country allocations. Most of that ($58 billion) is shared by the performance-based allocation, which rises with population and steeply with the country performance rating (mostly the CPIA), and falls slightly as GNI per capita rises. The FCV envelope ($8.8 billion) adds top-ups for countries affected by fragility, conflict, and violence. Terms depend on debt risk: IDA-only countries at high risk of debt distress can receive grants, with a 10% volume discount except for small states."],
         ["Graduation", "Graduation requires both income above the cutoff and creditworthiness for IBRD, and there is no fixed timetable. Countries above the cutoff for more than two years that aren't creditworthy become gap countries, and countries found creditworthy become blend countries, borrowing from both IDA and IBRD; both get harder terms than IDA-only countries. Past graduates spent about two replenishment cycles as blend countries, and by late 2023, 13 of IDA's 46 graduates had returned to IDA."]
       ],
       src: [
@@ -1555,7 +1556,7 @@
     "WHO": {
       cards: [
         ["Eligibility", "None. WHO works with all its member states, whatever their income, mostly through country offices, which accounted for 56% of its spending in 2024."],
-        ["Allocation", "The Health Assembly sets a two-year budget: $4.2 billion for base programs in 2026–2027, within a total of $6.2 billion, 9% less than in 2024–2025. Since 2018–2019, country budgets have been guided by a method endorsed in 2016 that profiles each country (by human development, health needs and population, for example) before plans are built with each government. The Director-General divides flexible funds among regions and headquarters, and regional directors divide them among countries. In 2024–2025, over two-thirds of base funding came as donor-specified contributions, so country offices were less fully funded: 65% of their base budget at mid-biennium, against all of headquarters'."],
+        ["Allocation", "The Health Assembly sets a two-year budget: $4.2 billion for base programs in 2026–2027, within a total of $6.2 billion, 9% less than in 2024–2025. Since 2018–2019, country budgets have been guided by a method endorsed in 2016 that profiles each country (by human development, health needs, and population, for example) before plans are built with each government. The Director-General divides flexible funds among regions and headquarters, and regional directors divide them among countries. In 2024–2025, over two-thirds of base funding came as donor-specified contributions, so country offices were less fully funded: 65% of their base budget at mid-biennium, against all of headquarters'."],
         ["Graduation", "None: WHO doesn't withdraw from countries as they grow richer. Budget cuts are reshaping its presence instead: for 2026–2027, base budgets fell by 14–15% in each region and 23% at headquarters, and country offices are realigning staff to fewer priorities."]
       ],
       src: [
@@ -1571,7 +1572,7 @@
     "UNICEF": {
       cards: [
         ["Eligibility", "Every country with a UNICEF country program receives core (\"regular\") resources, middle-income countries included; only high-income countries are phased out (see Graduation)."],
-        ["Allocation", "Core resources for country programs (about $870 million a year in 2026–2029) are shared by a formula based on under-five mortality, GNI per capita and child population, with targets of 60% for least developed countries and 50% for sub-Saharan Africa. Each program gets a minimum ($850,000, which UNICEF has proposed raising to $1.1 million from 2027). Earmarked (\"other\") resources, the larger part of UNICEF's income, follow donors' choices instead."],
+        ["Allocation", "Core resources for country programs (about $870 million a year in 2026–2029) are shared by a formula based on under-five mortality, GNI per capita, and child population, with targets of 60% for least developed countries and 50% for sub-Saharan Africa. Each program gets a minimum ($850,000, which UNICEF has proposed raising to $1.1 million from 2027). Earmarked (\"other\") resources, the larger part of UNICEF's income, follow donors' choices instead."],
         ["Graduation", "Since 2008, a country keeps regular resources until it has been high-income for two consecutive years, a rule that kept UNICEF working in more than 60 countries that would otherwise have graduated. Year-to-year cuts in a country's allocation are capped to avoid sudden drops."]
       ],
       src: [
@@ -1595,7 +1596,7 @@
     },
     "United States": {
       cards: [
-        ["Focus", "Since the America First Global Health Strategy (September 2025), US global health aid runs mainly through bilateral agreements negotiated by the State Department with recipient governments: 36 by November 2026, 25 of them in sub-Saharan Africa, 6 in Latin America and the Caribbean and 5 in Asia. Some long-standing recipients, including South Africa, Namibia and Zimbabwe, haven't signed."],
+        ["Focus", "Since the America First Global Health Strategy (September 2025), US global health aid runs mainly through bilateral agreements negotiated by the State Department with recipient governments: 36 by November 2026, 25 of them in sub-Saharan Africa, 6 in Latin America and the Caribbean, and 5 in Asia. Some long-standing recipients, including South Africa, Namibia, and Zimbabwe, haven't signed."],
         ["Allocation", "Amounts are negotiated country by country rather than set by formula. Over 2026–2030, the agreements commit $15.9 billion from the US and $10.3 billion from partner governments, which would cover about 39% of the total. For the same countries, US funding is about $8.1 billion (34%) below recent years, according to KFF."],
         ["Exit and transition", "Each agreement, most running from 2026 to 2030 and a few for three years, has US funding fall while the partner government raises its own health spending, with the aim of moving programs onto national systems."]
       ],
@@ -1648,9 +1649,9 @@
     },
     "Luxembourg": {
       cards: [
-        ["Focus", "Luxembourg gives about 1% of GNI as aid (all of it as grants in 2022) and concentrates its bilateral aid on a few partner countries, giving priority to least developed countries. After ending bilateral programs in Burkina Faso, Mali, Niger and Senegal at the end of 2025, it works mainly in Cabo Verde, Lao PDR, Rwanda, Benin, Togo, Viet Nam and Kosovo, and signed a first program with Cambodia for 2027–2033 in November 2026."],
+        ["Focus", "Luxembourg gives about 1% of GNI as aid (all of it as grants in 2022) and concentrates its bilateral aid on a few partner countries, giving priority to least developed countries. After ending bilateral programs in Burkina Faso, Mali, Niger, and Senegal at the end of 2025, it works mainly in Cabo Verde, Lao PDR, Rwanda, Benin, Togo, Viet Nam, and Kosovo, and signed a first program with Cambodia for 2027–2033 in November 2026."],
         ["Allocation", "No formula: amounts are set in multi-year indicative cooperation programs agreed with each partner government, with health among the priority sectors alongside education and local development."],
-        ["Exit and transition", "No set rule: partnerships end by political decision. Luxembourg suspended cooperation with Burkina Faso, Mali and Niger, redirecting about 30% of its 2024 bilateral commitments, and ended its Senegal program citing the lack of dialogue on human rights. Long-standing partners such as Cabo Verde, now on its sixth program, are moving toward broader partnerships."]
+        ["Exit and transition", "No set rule: partnerships end by political decision. Luxembourg suspended cooperation with Burkina Faso, Mali, and Niger, redirecting about 30% of its 2024 bilateral commitments, and ended its Senegal program citing the lack of dialogue on human rights. Long-standing partners such as Cabo Verde, now on its sixth program, are moving toward broader partnerships."]
       ],
       src: [
         ["Partner countries", "https://cooperation.gouvernement.lu/en/cooperation-au-developpement/pays-partenaires.html"],
@@ -1890,7 +1891,7 @@
       actBox.hidden = false;
       document.getElementById("fd-act-title").textContent = "Activities";
       actText.textContent = !hasActs
-        ? `Project-level data cover only the Global Fund, Gavi and IDA so far.`
+        ? `Project-level data cover only the Global Fund, Gavi, and IDA so far.`
         : `IATI's data cover ${span(COV.IATI)}. Choose years in that range.`;
       document.getElementById("fd-act-body").hidden = true;
       return;
@@ -2175,7 +2176,7 @@
       return;
     }
     const inRange = rows.filter(r => r[0] >= state.from && r[0] <= state.to);
-    text.textContent = `Every donor's health aid to ${c[1]}, not only the ${M.funders.length} funders above, as IATI, the OECD CRS and IHME record it, ` +
+    text.textContent = `Every donor's health aid to ${c[1]}, not only the ${M.funders.length} funders above, as IATI, the OECD CRS, and IHME record it, ` +
       `with WHO's figure for all external health spending as a reference. Constant ${S.meta.base_year} US dollars (the dollars setting doesn't apply). ` +
       `Each line stops where that source's data run out.`;
     const yrs = inRange.map(r => r[0]), ax = adAxis(inRange);
@@ -2213,7 +2214,7 @@
   // ("Zimbabwe: Health System Strengthening"); some IDA titles start with it too. Split those out.
   // The Global Fund's identifier carries the grant's disease component (47045-ZWE-H-UNDP-1), and Gavi's
   // its program code (47122-ZWE-PCV), which give each activity a focus for grouping.
-  const GF_DISEASE = { H: "HIV", T: "TB", M: "Malaria", C: "HIV and TB", S: "Health systems", Z: "HIV, TB and malaria" };
+  const GF_DISEASE = { H: "HIV", T: "TB", M: "Malaria", C: "HIV and TB", S: "Health systems", Z: "HIV, TB, and malaria" };
   const GAVI_SYSTEMS = new Set(["HSS", "TCA", "CCEOP", "EAF", "MICS", "FED", "ISD", "OSI", "ITU", "CFF", "TRA", "ISS", "CASH", "PII", "PTG", "INS"]);
   const GAVI_COVID = new Set(["COVAX", "C19"]);
   // Chart groups, in stacking order: the Global Fund by disease, Gavi by type of support, IDA as a whole
@@ -2221,7 +2222,7 @@
     // Blues and purples for the Global Fund (its navy first), greens for Gavi, IDA's brown: none of the sources' colors.
     // Checked with the palette validator: adjacent colors stay apart in normal and color-blind vision
     ["Global Fund", "HIV", "#1F3A68"], ["Global Fund", "TB", "#4E79C4"], ["Global Fund", "Malaria", "#A9C4EE"],
-    ["Global Fund", "HIV and TB", "#6B4FA0"], ["Global Fund", "HIV, TB and malaria", "#B9A6DE"],
+    ["Global Fund", "HIV and TB", "#6B4FA0"], ["Global Fund", "HIV, TB, and malaria", "#B9A6DE"],
     ["Global Fund", "Health systems", "#45577A"], ["Global Fund", "Other", CGD.lightGray],
     ["Gavi", "Vaccines", "#0E8A63"], ["Gavi", "Health systems and other support", "#8DDAB8"], ["Gavi", "COVID-19", "#0B4F3A"],
     [IDA_LABEL, "", FUNDER_COLORS[IDA_LABEL]], ["", "Other", CGD.lightGray]
@@ -2282,7 +2283,7 @@
     const r = rangeFor(0);
     const pick = state.actFunder;
     const fIdx = pick === "all" ? ["Global Fund", "Gavi", IDA_LABEL].map(f => M.funders.indexOf(f)) : [M.funders.indexOf(fname(pick))];
-    const who = pick === "all" ? `the Global Fund, Gavi and ${IDA_LABEL}` : pick === "Global Fund" ? "the Global Fund" : pick === "IDA" ? IDA_LABEL : pick;
+    const who = pick === "all" ? `the Global Fund, Gavi, and ${IDA_LABEL}` : pick === "Global Fund" ? "the Global Fund" : pick === "IDA" ? IDA_LABEL : pick;
     document.getElementById("act-title").textContent = `Activities in ${c[1]}, largest first`;
     const acts = new Map();
     if (r) for (const row of ACT.rows) {
@@ -2297,7 +2298,7 @@
     const text = document.getElementById("act-text");
     const el = document.getElementById("act-chart");
     if (!list.length) {
-      text.textContent = `IATI records no disbursements from ${who} to ${c[1]}${r ? " in " + span(r) : ""}. Only the Global Fund, Gavi and IDA (health) have project-level data so far.`;
+      text.textContent = `IATI records no disbursements from ${who} to ${c[1]}${r ? " in " + span(r) : ""}. Only the Global Fund, Gavi, and IDA (Health) have project-level data so far.`;
       Plotly.purge(el); el.hidden = true;
       document.getElementById("act-body").hidden = true;
       document.querySelector('.view-toggle[data-for="act-chart"]').hidden = true;
@@ -2309,7 +2310,7 @@
     const how = pick === "all" ? "The chart groups them by funder, with the Global Fund's grants by disease and Gavi's support by type"
       : pick === "Global Fund" ? "The chart groups the grants by disease" : pick === "Gavi" ? "The chart groups Gavi's support by type" : "The chart shows the total";
     text.textContent = `IATI disbursements from ${who} to ${c[1]}, ${span(r)}, in ${dollarsLabel()}. ${how}, and the table below lists each activity. ` +
-      `Only the Global Fund, Gavi and IDA (health) have project-level data so far. Activities spread over several countries are left out, so totals can differ slightly from the charts above.` +
+      `Only the Global Fund, Gavi, and IDA (Health) have project-level data so far. Activities spread over several countries are left out, so totals can differ slightly from the charts above.` +
       (r[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
     const ys = seq(r[0], r[1]);
     // One bar segment per group (funder and focus), in a fixed order and color
@@ -2413,7 +2414,7 @@
       `Health spending per person, split by who pays.` +
       (ext != null ? ` In ${y}, external sources financed ${ext.toFixed(0)}% of health spending in ${c[1]}` +
         (oop != null ? `, and households paid ${oop.toFixed(0)}% out of pocket.` : ".") : "") +
-      ` "Other private" is voluntary insurance, NGOs and employers. Source: WHO Global Health Expenditure Database, via the World Bank.`;
+      ` "Other private" is voluntary insurance, NGOs, and employers. Source: WHO Global Health Expenditure Database, via the World Bank.`;
   }
 
   // Lay out each context section in balanced rows. Work out how many cards fit across, then
@@ -2558,7 +2559,7 @@
     }
     // Territories outside the World Bank's lists have no figures at all; say so rather than show a lone "Not rated"
     if (cards.length === 1 && d < 0) {
-      box.innerHTML = `<p class="dim">The World Bank, IMF, WHO and UN don't publish these figures for ${esc(c[1])}.</p>`;
+      box.innerHTML = `<p class="dim">The World Bank, IMF, WHO, and UN don't publish these figures for ${esc(c[1])}.</p>`;
       document.getElementById("ctx-period").hidden = true;
       document.getElementById("cty-whopays").hidden = true;
       document.querySelector('button[data-csv="context"]').hidden = true;
@@ -2815,7 +2816,7 @@
     // In PPP there's no figure for money outside countries (no recipient, so no PPP factor), so those columns go
     const showOut = state.dollars !== "ppp";
     document.getElementById("src-footnote").textContent = showOut
-      ? "* IATI's money outside country totals is only available for the US and IDA (health), because d-portal's country totals don't return regional money; \"n/a\" marks the funders without it."
+      ? "* IATI's money outside country totals is only available for the US and IDA (Health), because d-portal's country totals don't return regional money; \"n/a\" marks the funders without it."
       : "Money outside country totals isn't shown in PPP: it has no recipient country, so there's no PPP factor to apply.";
     const head = `<thead><tr><th rowspan="2">Funder</th><th class="group" colspan="5">In country totals</th>` +
       (showOut ? `<th class="group" colspan="3">Outside country totals</th>` : "") + `</tr><tr>` +
@@ -2850,7 +2851,7 @@
     if (!S) return;
     const m = S.meta, yrsCmp = span([Math.min(...m.overlap_years), Math.max(...m.overlap_years)]);
     document.getElementById("ad-text").textContent =
-      `Every donor's health aid to low- and middle-income countries, not only the ${M.funders.length} funders above, as IATI, the OECD CRS and IHME record it, ` +
+      `Every donor's health aid to low- and middle-income countries, not only the ${M.funders.length} funders above, as IATI, the OECD CRS, and IHME record it, ` +
       `with WHO's figure for all external health spending as a reference (dashed). Constant ${m.base_year} US dollars; the dollars and years settings don't apply. ` +
       `Income groups use the World Bank ${m.classification} classification for every year.`;
     // One small chart per income group
@@ -2890,11 +2891,11 @@
     // Notes on what each source covers
     document.getElementById("ad-notes").innerHTML =
       `<details><summary>About the sources and method</summary><ul>` +
-      `<li><b>IATI (d-portal):</b> disbursements from every IATI publisher to each country in DAC sectors ${m.health_groups.join(", ")}, split by each activity's ` +
+      `<li><b>IATI (d-portal):</b> disbursements from every IATI publisher to each country in DAC sectors ${list(m.health_groups)}, split by each activity's ` +
       `country and sector percentages. Up to date, but reporting is voluntary and uneven, and money can be counted twice when a funder and the organization ` +
       `implementing for it both publish.` + (m.iati_ibrd_adjusted && m.iati_ibrd_share ? ` World Bank IBRD lending, which the CRS and IHME leave out, is taken out: ` +
       `${m.iati_ibrd_share[AD_ALL]}% of the IATI total for low- and middle-income countries.` : "") + `</li>` +
-      `<li><b>OECD CRS:</b> health disbursements reported by DAC members, multilaterals and some foundations; ODA and private development finance, excluding other official flows.</li>` +
+      `<li><b>OECD CRS:</b> health disbursements reported by DAC members, multilaterals, and some foundations; ODA and private development finance, excluding other official flows.</li>` +
       `<li><b>IHME DAH:</b> development assistance for health from all sources, with transfers between channels removed to avoid double counting` +
       (m.ihme_dropped_channels.length ? `; ${esc(m.ihme_dropped_channels.join(", ").replace("WB_IBRD", "World Bank IBRD"))} left out to match the aid definition` : "") + `.` +
       (m.ihme_dropped_sources.length && m.ihme_dropped_share ? ` Private sources other than Gates (NGOs' own fundraising and corporate donations) are left out to match the CRS: ` +
@@ -3100,7 +3101,7 @@
   document.getElementById("footer").innerHTML =
     `<p>Data built ${esc(M.built)} from the project's core table. Funders are defined by channel (the organization that ` +
     `disbursed the money); in the CRS, money a donor routes through one of the six multilateral funders is credited to the ` +
-    `multilateral that spends it. Health means DAC sectors 121, 122, 123 and 130; the Global Fund, Gavi, WHO and UNAIDS count ` +
+    `multilateral that spends it. Health means DAC sectors 121, 122, 123, and 130; the Global Fund, Gavi, WHO, and UNAIDS count ` +
     `all their spending as health. IATI figures are disbursements plus expenditures; CRS figures are ODA disbursements; ` +
     `IHME figures are development assistance for health by channel, converted to current dollars with the US GDP deflator.</p>` +
     `<p>Income and lending groups "when the money was disbursed" use the World Bank fiscal year starting in July of each ` +
