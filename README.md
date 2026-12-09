@@ -2,7 +2,7 @@
 
 Internal views page for the Center for Global Development's health aid database (Global Health Policy program). It shows health aid from 11 funders to low- and middle-income countries since 2015: the Global Fund, Gavi, IDA (health), WHO, UNICEF, UNAIDS, the United States, the United Kingdom, France, Australia and Luxembourg.
 
-The page can be accessed [here](https://ainhoa-ph.github.io/health-aid-views/views.html)
+The page can be accessed [here](https://ainhoa-ph.github.io/health-aid-views/views.html).
 
 The figures come from three sources, which can be viewed one at a time and compared: IATI, the OECD Creditor Reporting System (CRS) and IHME's Development Assistance for Health database. Country context comes from the World Bank, the IMF and the UN.
 
