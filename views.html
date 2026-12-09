@@ -232,6 +232,7 @@
   .view-toggle button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .chart-tools { display: flex; justify-content: flex-end; margin: 4px 0 0; }
   .chart-pie { height: 400px; }
+  .chart-rank { margin: 4px 0 12px; }
   .section-head label.field { flex-direction: row; align-items: center; gap: 8px; }
   .section-head label.field select { width: auto; }
   button.dl { font: inherit; font-size: .85rem; font-weight: 600; color: var(--ink); background: var(--paper);
@@ -346,6 +347,8 @@
       <span class="count" id="top-table-count"></span>
     </div>
     <p class="period" id="top-table-note" hidden></p>
+    <p class="period" id="top-table-chart-cap" hidden></p>
+    <div id="top-table-chart" class="chart-rank" role="img" hidden></div>
     <div class="table-scroll"><table id="top-table"></table></div>
     <div class="more-row"><button class="dl" type="button" id="top-table-more" hidden>Show more</button></div>
   </section>
@@ -413,6 +416,8 @@
       <span class="count" id="fd-top-table-count"></span>
     </div>
     <p class="period" id="fd-top-table-note" hidden></p>
+    <p class="period" id="fd-top-table-chart-cap" hidden></p>
+    <div id="fd-top-table-chart" class="chart-rank" role="img" hidden></div>
     <div class="table-scroll"><table id="fd-top-table"></table></div>
     <div class="more-row"><button class="dl" type="button" id="fd-top-table-more" hidden>Show more</button></div>
     </div>
@@ -420,10 +425,12 @@
     <section id="fd-acts">
       <div class="section-head">
         <h2 class="section" id="fd-act-title">Activities, largest first</h2>
-        <button class="dl" data-csv="fd-activities">Download CSV</button>
+        <div class="head-actions"><div class="view-toggle" data-for="fd-act-chart" role="group" aria-label="View" hidden><button type="button" data-mode="main" aria-pressed="true">Over time</button><button type="button" data-mode="pie" aria-pressed="false">Pie</button></div><button class="dl" data-csv="fd-activities">Download CSV</button></div>
       </div>
       <p class="period" id="fd-act-text"></p>
       <div id="fd-act-body">
+        <div id="fd-act-chart" class="chart-lg" role="img" hidden></div>
+        <p class="empty" id="fd-act-empty" hidden></p>
         <div class="table-tools">
           <input type="search" class="search" id="fd-act-table-q" placeholder="Search activities or countries" aria-label="Search activities or countries">
           <span class="count" id="fd-act-table-count"></span>
@@ -564,7 +571,7 @@
       <button class="dl" data-csv="sources">Download CSV</button>
     </div>
     <div class="table-scroll"><table id="src-table"></table></div>
-    <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA, because d-portal's
+    <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA (health), because d-portal's
       country totals don't return regional money; "n/a" marks the funders without it.</p>
 
     <section id="ad-block" hidden>
@@ -602,7 +609,7 @@
         <li><b>IATI can count earmarked money twice,</b> once as the donor's disbursement to an agency and again as that
           agency's expenditure. This page doesn't remove that double counting.</li>
         <li><b>Money outside country totals</b> is regional, global or "developing countries, unspecified". IATI returns
-          almost none of it except for the US and IDA, so its column is mostly blank.</li>
+          almost none of it except for the US and IDA (health), so its column is mostly blank.</li>
         <li><b>Coverage differs by year:</b> IHME's country-level data end in 2023, the CRS in 2024, and IATI's latest year
           is partial.</li>
       </ul>
@@ -699,7 +706,18 @@
     ],
     IHME: []
   };
-  const COVAX_FUNDERS = ["Gavi", "Global Fund", IDA_LABEL];
+  // Funders with spending IHME codes as COVID-19 in 2020–23 (September 2026 release; UNAIDS and Luxembourg have almost none)
+  const COVID_FUNDERS = ["Gavi", "Global Fund", IDA_LABEL, "WHO", "UNICEF", "United States", "United Kingdom", "France", "Australia"];
+  const COVID_FROM = 2020, COVID_TO = 2023;
+  function covidNote(fs, overTime = true) {
+    const parts = [];
+    if (fs.includes("Gavi")) parts.push("COVAX vaccines allocated to countries under Gavi" + (overTime ? " (most of Gavi's 2021–22 spike)" : ""));
+    if (fs.includes("Global Fund")) parts.push("the Global Fund's COVID-19 Response Mechanism" + (overTime ? " (much of its 2021 peak)" : ""));
+    if (fs.includes(IDA_LABEL)) parts.push("IDA's COVID-19 financing");
+    let t = "IHME codes part of its 2020–23 figures as COVID-19 response" + (parts.length ? ", including " + list(parts) : "") + ".";
+    if (fs.includes("Global Fund")) t += " The Global Fund added this money to its regular grants, so in IATI it sits within its HIV, TB and malaria grants.";
+    return t;
+  }
   const partialYear = COV.IATI ? COV.IATI[1] : null;
 
   const KENYA = C.findIndex(c => c[0] === "KEN");
@@ -951,7 +969,7 @@
   }
   // Pie views: a toggle beside a chart or table redraws the same totals for the whole period as a
   // donut. Past six slices the smallest fold into "Other", since more slices can't be told apart.
-  const PIE_KEYS = { "inc-chart": "inc", "fd-inc-chart": "fdinc", "fd-ag": "fdag", "cty-chart": "cty", "act-chart": "act" };
+  const PIE_KEYS = { "inc-chart": "inc", "fd-inc-chart": "fdinc", "fd-ag": "fdag", "cty-chart": "cty", "act-chart": "act", "fd-act-chart": "fdact" };
   const pieOn = id => state.pies.split(",").includes(PIE_KEYS[id]);
   const PIE_COLORS = [CGD.teal, CGD.gold, CGD.blue, CGD.lightBlue, CGD.tealGray, CGD.lightGold];
   const PIE_MAX = 6;
@@ -976,8 +994,10 @@
       hovertemplate: "%{label}<br>%{customdata} · %{percent:.1%}<extra></extra>",
       // on a wide screen the donut sits on the left with its legend right beside it
       domain: narrow ? { x: [0, 1], y: [0, 1] } : { x: [0, 0.5], y: [0, 1] } };
-    const layout = baseLayout({ margin: { l: 10, r: 10, t: 10, b: 10 }, uniformtext: { minsize: 11, mode: "hide" },
-      legend: narrow ? { orientation: "h", x: 0, y: -0.04, traceorder: "normal" }
+    // on a phone the legend goes below in two columns; the bottom margin keeps room for it so it can't cover the donut
+    const legendRows = Math.ceil(sl.length / 2);
+    const layout = baseLayout({ margin: { l: 10, r: 10, t: 10, b: narrow ? 16 + 22 * legendRows : 10 }, uniformtext: { minsize: 11, mode: "hide" },
+      legend: narrow ? { orientation: "h", x: 0, y: -0.02, yanchor: "top", traceorder: "normal" }
                      : { orientation: "v", x: 0.53, xanchor: "left", y: 0.5, yanchor: "middle", traceorder: "normal", font: { size: 13 } },
       annotations: [{ text: `<b>${fmt(total)}</b><br>in total`, showarrow: false, xref: "paper", yref: "paper",
                       x: narrow ? 0.5 : 0.25, y: 0.5, font: { family: FONT, size: 15, color: INK } }] });
@@ -1210,7 +1230,10 @@
     const { names, colors } = groupLevels();
     const groupWord = GROUP_WORD[state.groupby];
     // Debt risk by year needs the archived IMF lists; without them only the latest rating exists
-    document.getElementById("inc-basis").disabled = (state.groupby === "debt" && !HAS_DEBT_HISTORY) || state.groupby === "sov";
+    const latestOnly = (state.groupby === "debt" && !HAS_DEBT_HISTORY) || state.groupby === "sov", ib = document.getElementById("inc-basis");
+    ib.disabled = latestOnly;
+    ib.options[1].text = state.groupby === "debt" || state.groupby === "sov" ? "Today (latest rating)" : "Today (FY27)";
+    ib.value = latestOnly ? "now" : state.basis;
     // Agencies: only for a bilateral funder, and not in IHME, which has no agency split
     const fSel = state.funder === "all" ? null : +state.funder;
     const byAgency = fSel !== null && isBilateral(fSel) && si !== 2 &&
@@ -1274,8 +1297,10 @@
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars"));
     const gaps = (GAPS[s] || []).filter(g => inView(g.f) && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
-    if (si === 2 && r[0] <= 2022 && r[1] >= 2021 && (state.funder === "all" || COVAX_FUNDERS.includes(M.funders[+state.funder])))
-      notes.push("IHME's 2021–22 figures most likely include COVAX vaccines allocated to countries under Gavi, along with other COVID-19 response, which explains the spike.");
+    if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM) {
+      const fs = state.funder === "all" ? COVID_FUNDERS : COVID_FUNDERS.filter(f => f === M.funders[+state.funder]);
+      if (fs.length) notes.push(covidNote(fs, !pieOn("inc-chart")));
+    }
     if (pppNote(inView_)) notes.push(pppNote(inView_));
     if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1]))
       notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
@@ -1362,6 +1387,52 @@
     recipientsView("top-table", byC, r, { s, who, titleEl: "top-title", csvKey: "recipients" });
   }
 
+  function goCountry(ci) {
+    state.country = ci;
+    document.getElementById("cty-select").value = state.country;
+    const t = document.getElementById("tab-country"); selectTab(t); t.focus();
+    window.scrollTo({ top: document.querySelector("nav[role=tablist]").offsetTop - 8 });
+  }
+
+  // The largest recipients as a bar chart, following the table's ranking and filters,
+  // colored by each country's income group today; a click opens the country
+  const RANK_TOP = 15;
+  function rankChart(id, rows, pp, r, s, who) {
+    const el = document.getElementById(id + "-chart"), cap = document.getElementById(id + "-chart-cap");
+    if (!el) return;
+    const top = rows.slice(0, RANK_TOP);
+    el.hidden = cap.hidden = !top.length;
+    if (!top.length) { Plotly.purge(el); return; }
+    const narrow = isNarrow(el);
+    const levels = M.income_levels.concat(["Not classified"]);
+    const colors = GROUP_COLORS.slice(0, M.income_levels.length).concat([NOT_CLASSIFIED]);
+    const val = x => pp ? x.pp : x.v;
+    const u = pp ? { div: 1, suf: "" } : unitFor(Math.max(...top.map(val)));
+    const ppText = v => v < 0.005 ? "under $0.01" : "$" + (v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2));
+    const gOf = x => x.incIdx === 99 ? levels.length - 1 : x.incIdx;
+    // One trace per income group, so the legend names the colors
+    const traces = levels.map((lv, g) => {
+      const xs = top.filter(x => gOf(x) === g);
+      if (!xs.length) return null;
+      return { type: "bar", orientation: "h", name: lv, y: xs.map(x => x.name), x: xs.map(x => val(x) / u.div),
+        customdata: xs.map(x => x.c), text: xs.map(x => `#${x.rank} · ${pp ? ppText(x.pp) + " per person a year" : fmt(x.v)}`),
+        textposition: "none", hovertemplate: "%{y}<br>%{text}<extra>" + esc(lv) + "</extra>",
+        marker: { color: colors[g], line: { color: "#FFFFFF", width: 1 } } };
+    }).filter(Boolean);
+    const h = 40 + top.length * 26 + (narrow ? 20 * Math.ceil(traces.length / 2) : 24);
+    el.style.height = h + "px";
+    cap.textContent = `The ${top.length === RANK_TOP ? RANK_TOP + " largest" : top.length} ${pp ? "per person" : "by total"}, colored by income group today (FY27). Click a bar to open the country.`;
+    CHART_TITLE[id + "-chart"] = `${s}: largest recipients of health aid from ${who === "all funders" ? who : theName(who)}, ${pp ? "per person per year" : "total"}, ${span(r)} (${dollarsLabel()})`;
+    CHART_SOURCES[id + "-chart"] = [s]; CHART_SI[id + "-chart"] = M.sources.indexOf(s);
+    Plotly.react(el, traces, baseLayout({ height: h, barmode: "stack", bargap: 0.3, showlegend: traces.length > 1,
+      xaxis: moneyAxis(u, Object.assign({ tickangle: 0, nticks: narrow ? 4 : 8 }, pp && Math.max(...top.map(val)) < 10 ? { tickformat: ",.2f" } : {})),
+      yaxis: { type: "category", categoryorder: "array", categoryarray: top.map(x => x.name).reverse(), automargin: true,
+               showgrid: false, fixedrange: true, ticks: "" },
+      legend: { orientation: "h", x: 0, y: narrow ? -0.08 : 1.02, yanchor: narrow ? "top" : "bottom", traceorder: "normal", font: { size: 12 } },
+      margin: { l: 10, r: 16, t: narrow ? 6 : 28, b: 30 } }), PLOT_CONFIG);
+    if (!el._goBound) { el._goBound = true; el.on("plotly_click", d => { const c = d.points && d.points[0] && d.points[0].customdata; if (c != null) goCountry(+c); }); }
+  }
+
   // ---- Recipient rankings: by total or per person, with search, sorting and "show more" ----
   const RANK = {};   // per table: rank by total or per person, and whether small countries are left out
   const rankOpt = id => RANK[id] || (RANK[id] = { by: "total", minPop: true });
@@ -1379,6 +1450,7 @@
     if (pp) rows = rows.filter(x => x.pp != null && (!opt.minPop || x.avgPop >= 1e6));
     rows.sort((a, b) => pp ? b.pp - a.pp : b.v - a.v);
     rows.forEach((x, k) => { x.rank = k + 1; });
+    rankChart(id, rows, pp, r, s, who);
     document.getElementById(id + "-by").value = opt.by;
     document.getElementById(id + "-minpop").checked = opt.minPop;
     document.getElementById(id + "-minpop-l").hidden = !pp;
@@ -1498,12 +1570,12 @@
     },
     "UNICEF": {
       cards: [
-        ["Eligibility", "Every country with a UNICEF country programme receives core (\"regular\") resources, middle-income countries included; only high-income countries are phased out (see Graduation)."],
+        ["Eligibility", "Every country with a UNICEF country program receives core (\"regular\") resources, middle-income countries included; only high-income countries are phased out (see Graduation)."],
         ["Allocation", "Core resources for country programs (about $870 million a year in 2026–2029) are shared by a formula based on under-five mortality, GNI per capita and child population, with targets of 60% for least developed countries and 50% for sub-Saharan Africa. Each program gets a minimum ($850,000, which UNICEF has proposed raising to $1.1 million from 2027). Earmarked (\"other\") resources, the larger part of UNICEF's income, follow donors' choices instead."],
         ["Graduation", "Since 2008, a country keeps regular resources until it has been high-income for two consecutive years, a rule that kept UNICEF working in more than 60 countries that would otherwise have graduated. Year-to-year cuts in a country's allocation are capped to avoid sudden drops."]
       ],
       src: [
-        ["Report on the regular resources allocation system (2012)", "https://digitallibrary.un.org/record/732038/files/E_ICEF_2012_19-EN.pdf"],
+        ["Report on the regular resources allocation system (2012, PDF download)", "https://digitallibrary.un.org/record/732038/files/E_ICEF_2012_19-EN.pdf"],
         ["Regular resources planning levels (2024)", "https://UNICEF.org/executiveboard/media/20756/file/2024-Regular-Resources-programme-planning-levels-EN-2024-02-13.pdf"],
         ["Strategic plan financial estimates, 2026–2029", "https://www.unicef.org/executiveboard/media/40071/file/2026-ABL6-SP-financial-estimates-2026-2029-EN-ODS.PDF"]
       ]
@@ -1512,19 +1584,19 @@
       cards: [
         ["Eligibility", "None. UNAIDS works through its Secretariat and 11 cosponsoring UN agencies. Under the operating model adopted in 2025, the Secretariat is consolidating its country presence from 85 to 54 countries, with a lighter footprint in 40, and placing senior coordinators in 21 UN Resident Coordinator offices."],
         ["Allocation", "Core funding is set in its Unified Budget, Results and Accountability Framework. Besides the Secretariat's own work, part goes to cosponsors as country envelopes for joint UN work on HIV, allocated since 2023 by a data-driven method to fewer countries. Funding has fallen sharply: the 2025 core budget was cut to $150 million after US cuts."],
-        ["Transition", "In October 2026, the Board rejected the UN Secretary-General's proposal to close UNAIDS at the end of 2026, backing instead a phased transition to a smaller Secretariat \"hub\", with cosponsors taking more technical leadership. Executive Director Winnie Byanyima leaves at the end of 2026, and a task team is preparing a costed plan."]
+        ["Transition", "In October 2026, the Board rejected the UN Secretary-General's proposal to close UNAIDS at the end of 2026, backing instead a phased transition to a smaller Secretariat \"hub\", with cosponsors taking more technical leadership. A task team is preparing a costed plan, and the Executive Director leaves at the end of 2026."]
       ],
       src: [
         ["New operating model (September 2025)", "https://unaids.org/en/resources/presscentre/pressreleaseandstatementarchive/2025/september/20250919_PS_UNAIDS_UN80"],
         ["Board decision on the transition (October 2026)", "https://www.unaids.org/en/resources/presscentre/pressreleaseandstatementarchive/2026/october/20261027_PR_PCBSpecial"],
         ["Country envelopes: management response to the evaluation", "https://unaids.org/sites/default/files/media/documents/2024_evaluation-country-envelopes-2018-2022-management-response_en.pdf"],
-        ["2025 budget cut (DevelopmentAid)", "https://www.developmentaid.org/news-stream/post/201165/unaids-future-in-doubt-as-un-and-agency-diverge-on-closure-plans"]
+        ["DevelopmentAid: UNAIDS future in doubt as UN and agency diverge on closure plans (2025)", "https://www.developmentaid.org/news-stream/post/201165/unaids-future-in-doubt-as-un-and-agency-diverge-on-closure-plans"]
       ]
     },
     "United States": {
       cards: [
         ["Focus", "Since the America First Global Health Strategy (September 2025), US global health aid runs mainly through bilateral agreements negotiated by the State Department with recipient governments: 36 by November 2026, 25 of them in sub-Saharan Africa, 6 in Latin America and the Caribbean and 5 in Asia. Some long-standing recipients, including South Africa, Namibia and Zimbabwe, haven't signed."],
-        ["Allocation", "Amounts are negotiated country by country rather than set by formula. The agreements total $26.7 billion over 2026–2030: $15.9 billion from the US and $10.3 billion (39%) from partner governments. For the same countries, US funding is about $8.1 billion (34%) below recent years, according to KFF."],
+        ["Allocation", "Amounts are negotiated country by country rather than set by formula. Over 2026–2030, the agreements commit $15.9 billion from the US and $10.3 billion from partner governments, which would cover about 39% of the total. For the same countries, US funding is about $8.1 billion (34%) below recent years, according to KFF."],
         ["Exit and transition", "Each agreement, most running from 2026 to 2030 and a few for three years, has US funding fall while the partner government raises its own health spending, with the aim of moving programs onto national systems."]
       ],
       src: [
@@ -1535,7 +1607,7 @@
     },
     "United Kingdom": {
       cards: [
-        ["Focus", "The FCDO is concentrating country and regional aid where humanitarian needs are most acute: fragile and conflict-affected states are to get more than 70% of it by 2028/29, Africa's share will fall, and bilateral country allocations to G20 countries are being phased out (except Turkey)."],
+        ["Focus", "The FCDO is concentrating country and regional aid where humanitarian needs are most acute: fragile and conflict-affected states are to get more than 70% of it by 2028/29, Africa's share will fall, and bilateral country allocations to G20 countries are being phased out (except Türkiye)."],
         ["Allocation", "Set by ministers rather than by formula. ODA falls to 0.3% of GNI by 2027, and the three-year allocations published in March 2026 move more money through multilaterals. Health is one of three priority themes, alongside humanitarian aid and climate; the UK has pledged £1.25 billion to Gavi for 2026–2030 and £850 million to the Global Fund for 2026–2028."],
         ["Exit and transition", "No set rule: exits follow budget decisions. With the cuts, traditional bilateral country programs spanning many sectors are being phased out in favor of multilateral funding and country programs focused on humanitarian need."]
       ],
@@ -1549,13 +1621,14 @@
     "France": {
       cards: [
         ["Focus", "In July 2023, France dropped its list of 19 priority countries, 18 of them in Africa. It now aims to concentrate 50% of the State's bilateral financial effort on least developed countries (from 2024), a target to be widened to countries highly vulnerable to climate change."],
-        ["Allocation", "No formula. Most French health aid goes through multilaterals: the 2023–2027 global health strategy put about €2 billion over 2023–2025 into multilateral health funds, against €760.5 million in bilateral health aid in 2022. The aid budget has been cut sharply since 2024 (payment appropriations fell 35% between the 2024 and 2025 budgets, with a further 16% cut proposed for 2026), and France cut its Global Fund contribution in March 2026."],
-        ["Exit and transition", "No set rule. Since the 2023 reform, country focus is set in country strategies built around ten policy priorities rather than a fixed list. France stopped counting its spending in China as ODA from 2022."]
+        ["Allocation", "No formula. Most French health aid goes through multilaterals: the 2023–2027 global health strategy counts over €2 billion for multilateral health funds in 2023–2025. The aid budget has been cut sharply since 2024 (payment appropriations fell 35% between the 2024 and 2025 budgets, with a further 16% cut proposed for 2026), and France cut its Global Fund contribution in March 2026."],
+        ["Exit and transition", "No set rule. Since 2023, France has steered its aid by ten policy priorities set by the Presidential Development Council rather than by a fixed country list. It stopped counting its spending in China as ODA from 2022."]
       ],
       src: [
-        ["2023 development council (CICID) orientations", "https://www.diplomatie.gouv.fr/IMG/pdf/orientations_cle017322.pdf"],
-        ["Senate report on the 2024 aid budget (priority countries)", "https://www.senat.fr/rap/l23-128-34/l23-128-341.html"],
-        ["Global health strategy 2023–2027 (summary)", "https://www.diplomatie.gouv.fr/IMG/pdf/memo_dgm_n1-santemondiale_web_v7_cle0357b1.pdf"],
+        ["National Assembly opinion on the 2024 aid budget (priority countries)", "https://www.assemblee-nationale.fr/dyn/16/rapports/cion_afetr/l16b1715-tiii_rapport-avis.pdf"],
+        ["Senate report on the 2024 aid budget (concentration target)", "https://www.senat.fr/rap/l23-128-34/l23-128-341.html"],
+        ["Focus 2030: analysis of the 2023 development council (CICID)", "https://focus2030.org/?p=3180"],
+        ["Global health strategy 2023–2027 (full text, French)", "https://sante.gouv.fr/IMG/pdf/strategie_francaise_en_sante_mondiale.pdf"],
         ["Senate report on the 2026 aid budget", "https://www.senat.fr/rap/l25-139-34/l25-139-34-syn.pdf"],
         ["Global Fund contribution cut (AVAC, March 2026)", "https://avac.org/blog/global-health-watch-issue59/"]
       ]
@@ -1568,14 +1641,14 @@
       ],
       src: [
         ["ODA budget summary 2026–27", "https://www.dfat.gov.au/about-us/corporate/portfolio-budget-statements/australias-official-development-assistance-budget-summary-2026-27"],
-        ["International Development Policy", "https://www.dfat.gov.au/aid"],
+        ["International Development Policy (2023)", "https://www.dfat.gov.au/development/international-development-policy"],
         ["Health fact sheet (May 2025)", "https://www.dfat.gov.au/sites/default/files/development-cooperation-fact-sheet-health.pdf"],
         ["Partnerships for a Healthy Region: 2025 report", "https://www.dfat.gov.au/publications/development/partnerships-healthy-region-annual-performance-summary-report-2025"]
       ]
     },
     "Luxembourg": {
       cards: [
-        ["Focus", "Luxembourg gives about 1% of GNI as aid (all of it as grants in 2022) and concentrates its bilateral aid on a few partner countries, giving priority to least developed countries. After ending bilateral programs in Burkina Faso, Mali, Niger and Senegal at the end of 2025, it works mainly in Cabo Verde, Laos, Rwanda, Benin, Togo, Vietnam and Kosovo, and signed a first program with Cambodia for 2027–2033 in November 2026."],
+        ["Focus", "Luxembourg gives about 1% of GNI as aid (all of it as grants in 2022) and concentrates its bilateral aid on a few partner countries, giving priority to least developed countries. After ending bilateral programs in Burkina Faso, Mali, Niger and Senegal at the end of 2025, it works mainly in Cabo Verde, Lao PDR, Rwanda, Benin, Togo, Viet Nam and Kosovo, and signed a first program with Cambodia for 2027–2033 in November 2026."],
         ["Allocation", "No formula: amounts are set in multi-year indicative cooperation programs agreed with each partner government, with health among the priority sectors alongside education and local development."],
         ["Exit and transition", "No set rule: partnerships end by political decision. Luxembourg suspended cooperation with Burkina Faso, Mali and Niger, redirecting about 30% of its 2024 bilateral commitments, and ended its Senegal program citing the lack of dialogue on human rights. Long-standing partners such as Cabo Verde, now on its sixth program, are moving toward broader partnerships."]
       ],
@@ -1591,7 +1664,8 @@
   };
 
   const BILATERAL = ["United States", "United Kingdom", "France", "Australia", "Luxembourg"];
-  const DAC_LIST_SRC = ["OECD: graduating from the DAC list", "https://www.oecd.org/en/publications/costa-rica-s-graduation-from-official-development-assistance_2ad6ae59-en/full-report/component-5.html"];
+  const DAC_LIST_SRC = [["OECD: DAC List of ODA Recipients", "https://www.oecd.org/en/topics/sub-issues/oda-eligibility-and-conditions/dac-list-of-oda-recipients.html"],
+    ["OECD: when and why countries stop being eligible for ODA", "https://www.oecd.org/en/blogs/2023/12/when-and-why-do-countries-stop-being-eligible-for-receiving-official-development-assistance.html"]];
   function renderPolicies(f) {
     const p = POLICIES[f], box = document.getElementById("fd-policy");
     box.hidden = !p;
@@ -1602,7 +1676,7 @@
     document.getElementById("fd-policy-cards").innerHTML = p.cards.map(([h, t]) =>
       `<div class="policy-card"><h3>${esc(h)}</h3><p>${esc(t)}</p></div>`).join("");
     document.getElementById("fd-policy-src").innerHTML = "As of December 2026. Sources: " +
-      (BILATERAL.includes(f) ? p.src.concat([DAC_LIST_SRC]) : p.src).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ");
+      (BILATERAL.includes(f) ? p.src.concat(DAC_LIST_SRC) : p.src).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ");
   }
 
   function renderFunder() {
@@ -1655,8 +1729,7 @@
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars, dotted lines"));
     const gaps = (GAPS[s] || []).filter(g => g.f === f && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
-    if (si === 2 && r[0] <= 2022 && r[1] >= 2021 && COVAX_FUNDERS.includes(f))
-      notes.push("IHME's 2021–22 figures most likely include COVAX vaccines allocated to countries under Gavi, along with other COVID-19 response.");
+    if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM && COVID_FUNDERS.includes(f)) notes.push(covidNote([f], !pieOn("fd-inc-chart")));
     if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1]))
       notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
     const pn = pppNote(rows); if (pn) notes.push(pn);
@@ -1810,7 +1883,10 @@
     const actText = document.getElementById("fd-act-text");
     const rA = rangeFor(0);
     document.querySelector('button[data-csv="fd-activities"]').hidden = !hasActs;
+    const fdActChart = document.getElementById("fd-act-chart"), fdActTog = document.querySelector('.view-toggle[data-for="fd-act-chart"]');
+    const hideFdActChart = () => { Plotly.purge(fdActChart); fdActChart.hidden = true; fdActTog.hidden = true; document.getElementById("fd-act-empty").hidden = true; };
     if (!hasActs || !rA) {
+      hideFdActChart();
       actBox.hidden = false;
       document.getElementById("fd-act-title").textContent = "Activities";
       actText.textContent = !hasActs
@@ -1819,10 +1895,13 @@
       document.getElementById("fd-act-body").hidden = true;
       return;
     }
-    const acts = new Map();
+    const acts = new Map(), byGroup = new Map();
     for (const row of ACT.rows) {
       if (row[1] !== fi || row[3] < rA[0] || row[3] > rA[1]) continue;
       const v = actValue(row[4], row[2], row[3]); if (v == null) continue;
+      const g = actInfo(row[0], C[row[2]][1]).group;
+      let G = byGroup.get(g.key); if (!G) byGroup.set(g.key, G = { g, byYear: {} });
+      G.byYear[row[3]] = (G.byYear[row[3]] || 0) + v;
       let a = acts.get(row[0]);
       if (!a) acts.set(row[0], a = { id: row[0], c: row[2], total: 0, first: row[3], last: row[3] });
       a.total += v; a.first = Math.min(a.first, row[3]); a.last = Math.max(a.last, row[3]);
@@ -1835,14 +1914,39 @@
     const isGF = f === "Global Fund", hasFocus = isGF || f === "Gavi";
     document.getElementById("fd-act-body").hidden = !alist.length;
     if (!alist.length) {
+      hideFdActChart();
       document.getElementById("fd-act-title").textContent = "Activities";
       actText.textContent = `IATI records no single-country activities from ${theName(f)} in ${span(rA)}.`;
       document.querySelector('button[data-csv="fd-activities"]').hidden = true;
       return;
     }
     document.getElementById("fd-act-title").textContent = `Activities from ${theName(f)}, largest first`;
-    actText.textContent = `IATI disbursements by activity, ${span(rA)}, in ${dollarsLabel()}. Activities always come from IATI, whatever source is selected above, ` +
-      `and those spread over several countries are left out. Click a country to open it, or an identifier to see the activity on d-portal.`;
+    actText.textContent = `IATI disbursements by activity, ${span(rA)}, in ${dollarsLabel()}. ` +
+      (hasFocus ? `The chart adds up every country's activities by ${isGF ? "disease" : "type of support"}. ` : "") +
+      `Activities always come from IATI, whatever source is selected above, and those spread over several countries are left out. ` +
+      `Click a country to open it, or an identifier to see the activity on d-portal.` + (rA[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
+    // Chart: the Global Fund by disease, Gavi by type of support, across every country (IDA's activities have no such split)
+    if (hasFocus) {
+      const ys = seq(rA[0], rA[1]);
+      const traces = [...byGroup.values()].sort((p, q) => p.g.order - q.g.order).map(({ g, byYear }) => ({
+        type: "bar", name: esc(g.focus || "Other"), x: ys, y: ys.map(y => byYear[y] || 0),
+        marker: { color: g.color, line: { color: "#FFFFFF", width: 1 } },
+        text: ys.map(y => fmt(byYear[y] || 0)), textposition: "none",
+        hovertemplate: "%{x} · %{text}<extra>" + esc(g.focus || "Other") + "</extra>" })).filter(t => t.y.some(v => v));
+      const slices = traces.map(t => ({ label: t.name, value: sumOf(t.y), color: t.marker.color }));
+      const maxY = Math.max(0, ...ys.map((_, k) => traces.reduce((a, t) => a + t.y[k], 0))), u = unitFor(maxY);
+      traces.forEach(t => { t.y = t.y.map(v => v / u.div); });
+      const narrow = isNarrow(fdActChart);
+      const h = pieOn("fd-act-chart") ? 400 : (narrow ? 360 : 400) + Math.ceil(traces.length / (narrow ? 1 : 2)) * 20;
+      fdActChart.style.height = h + "px";
+      CHART_TITLE["fd-act-chart"] = `IATI: ${poss(theName(f))} health aid by ${isGF ? "disease" : "type of support"}, ${span(rA)} (${dollarsLabel()})`;
+      CHART_SOURCES["fd-act-chart"] = ["IATI"]; CHART_SI["fd-act-chart"] = 0;
+      drawOrEmpty("fd-act-chart", "fd-act-empty", traces,
+        baseLayout({ height: h, barmode: "stack", xaxis: yearAxis(ys, 0, narrow), yaxis: moneyAxis(u),
+          legend: { orientation: "h", traceorder: "normal", y: -0.12, x: 0, font: { size: 11 } }, margin: { l: 64, r: 16, t: 10, b: 40 } }),
+        "No activities to chart for these years.", { slices, ordered: true });
+      if (pieOn("fd-act-chart") && !fdActChart.hidden) Plotly.relayout(fdActChart, { height: 400 });
+    } else hideFdActChart();
     dataTable("fd-act-table", {
       rows: alist, page: 25, unit: "activities", sortKey: "total", sortDir: -1, empty: "No activities for these years.",
       search: x => [x.title, x.country, x.id, x.focus || "", x.period || ""].join(" "),
@@ -1913,13 +2017,7 @@
     const more = e.target.closest("button[id$='-more']");
     if (more) { const id = more.id.replace(/-more$/, ""); if (DT[id]) { DT[id].shown += DT[id].page; drawDataTable(id); } return; }
     const go = e.target.closest("a.go-country");
-    if (go) {
-      e.preventDefault();
-      state.country = +go.dataset.c;
-      document.getElementById("cty-select").value = state.country;
-      const t = document.getElementById("tab-country"); selectTab(t); t.focus();
-      window.scrollTo({ top: document.querySelector("nav[role=tablist]").offsetTop - 8 });
-    }
+    if (go) { e.preventDefault(); goCountry(+go.dataset.c); }
   });
   document.addEventListener("input", e => {
     const inp = e.target.closest("input.search");
@@ -2199,7 +2297,7 @@
     const text = document.getElementById("act-text");
     const el = document.getElementById("act-chart");
     if (!list.length) {
-      text.textContent = `IATI records no disbursements from ${who} to ${c[1]}${r ? " in " + span(r) : ""}. Only the Global Fund, Gavi and IDA have project-level data so far.`;
+      text.textContent = `IATI records no disbursements from ${who} to ${c[1]}${r ? " in " + span(r) : ""}. Only the Global Fund, Gavi and IDA (health) have project-level data so far.`;
       Plotly.purge(el); el.hidden = true;
       document.getElementById("act-body").hidden = true;
       document.querySelector('.view-toggle[data-for="act-chart"]').hidden = true;
@@ -2211,7 +2309,7 @@
     const how = pick === "all" ? "The chart groups them by funder, with the Global Fund's grants by disease and Gavi's support by type"
       : pick === "Global Fund" ? "The chart groups the grants by disease" : pick === "Gavi" ? "The chart groups Gavi's support by type" : "The chart shows the total";
     text.textContent = `IATI disbursements from ${who} to ${c[1]}, ${span(r)}, in ${dollarsLabel()}. ${how}, and the table below lists each activity. ` +
-      `Only the Global Fund, Gavi and IDA have project-level data so far. Activities spread over several countries are left out, so totals can differ slightly from the charts above.` +
+      `Only the Global Fund, Gavi and IDA (health) have project-level data so far. Activities spread over several countries are left out, so totals can differ slightly from the charts above.` +
       (r[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
     const ys = seq(r[0], r[1]);
     // One bar segment per group (funder and focus), in a fixed order and color
@@ -2353,11 +2451,13 @@
     const cards = [];
     let grp = "people";
     const add = (html, w = 1) => cards.push({ g: grp, w, html });
-    const card = (label, f, fmtv, unit, source) => {
+    const card = (label, f, fmtv, unit, source, note) => {
       const l = latest(f); if (!l) return;
+      const n = note ? note(l[1]) : "";
       add(`<div class="ctx-card"><div class="ctx-label">${label}</div><div class="ctx-value">${fmtv(l[1])}${unit ? ` <span class="ctx-unit">${unit}</span>` : ""}</div>` +
-        `<div class="ctx-meta">${l[0]}${flag(f, l[0])} · ${source}</div>${sparkline(series(f), projOf(f))}</div>`);
+        `<div class="ctx-meta">${l[0]}${flag(f, l[0])} · ${source}</div>${n ? `<div class="ctx-meta">${n}</div>` : ""}${sparkline(series(f), projOf(f))}</div>`);
     };
+    const aboveGdp = v => v > 100 ? "Above 100% because grants and fees such as fishing licenses, which aren't part of GDP, are large in some very small economies." : "";
     card("Population", "population_un", people, "", "UN WPP 2024");
     card("Life expectancy at birth", "life_exp", v => v.toFixed(1), "years", "World Bank WDI");
     card("Under-5 mortality", "u5mr", v => Math.round(v), "per 1,000 births", "World Bank WDI");
@@ -2366,8 +2466,8 @@
     card("GDP per person", "gdp_pc_usd", usd, "", "IMF WEO");
     card("Real GDP growth", "gdp_growth_pct", p1, "", "IMF WEO");
     card("Inflation", "inflation_pct", p1, "consumer prices", "IMF WEO");
-    card("Government revenue", "gov_revenue_gdp_pct", p1, "of GDP", "IMF WEO");
-    card("Government spending", "gov_spending_gdp_pct", p1, "of GDP", "IMF WEO");
+    card("Government revenue", "gov_revenue_gdp_pct", p1, "of GDP", "IMF WEO", aboveGdp);
+    card("Government spending", "gov_spending_gdp_pct", p1, "of GDP", "IMF WEO", aboveGdp);
     // Health spending per person, with its parts
     grp = "health";
     const che = latest("che_pc_usd");
@@ -2431,10 +2531,12 @@
         `<div class="ctx-meta">IMF market-access framework · ${esc(c[17])}${c[19] ? `, ${monthYear(c[19])}` : ""}${src ? ` · ${src}` : ""}</div>` +
         `<div class="ctx-parts">${[horizons.length ? capFirst(horizons.join(", ")) : "", sust].filter(Boolean).map(esc).join(" · ")}</div>` +
         (c[21] ? `<div class="ctx-meta">${esc(c[21])}</div>` : "") +
+        (mi >= 0 && Math.max(M.mac_levels.indexOf(c[13]), M.mac_levels.indexOf(c[14])) > mi
+          ? `<div class="ctx-meta">The overall rating is IMF staff's judgment, so it can be milder than the medium- or long-term rating.</div>` : "") +
         `<div class="ctx-meta">A broader measure than the low-income framework's risk of debt distress, so the two scales aren't directly comparable.</div></div>`);
     } else if (d < 0 && macFw === "None found") {
       add(`<div class="ctx-card"><div class="ctx-label">Risk of sovereign stress</div><div class="ctx-value">Not rated</div>` +
-        `<div class="ctx-meta">${esc(c[21] || "No published IMF assessment since 2022")}</div></div>`);
+        `<div class="ctx-meta">${esc(c[21] || "No IMF staff report since 2022, when this framework came into use.")}</div></div>`);
     } else
     add(`<div class="ctx-card"><div class="ctx-label">Risk of debt distress</div>` +
       (d >= 0 ? `<div class="ctx-value">${esc(M.debt_levels[d])}</div><div class="ctx-meta">IMF–World Bank, list as of ${esc(M.debt_as_of)}` +
@@ -2515,15 +2617,15 @@
       const gaps = M.sources.flatMap(x => (GAPS[x] || []).filter(gp => (all || gp.f === M.funders[fi]) && gp.to >= r[0] && gp.from <= r[1])
         .map(gp => `${gp.text}`));
       if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
-      // Only when Gavi, the Global Fund or IDA (or the chosen one of them) gave more than $1m through IHME in 2021-22
-      const covaxIdx = all ? COVAX_FUNDERS.map(f => M.funders.indexOf(f)) : (COVAX_FUNDERS.includes(M.funders[fi]) ? [fi] : []);
-      let covaxMoney = 0;
+      // Only for funders (or the chosen one) that gave the country more than $1m through IHME in 2020–23
+      const covidIdx = all ? COVID_FUNDERS.map(f => M.funders.indexOf(f)) : (COVID_FUNDERS.includes(M.funders[fi]) ? [fi] : []);
+      const covidMoney = {};
       for (const row of ROWS) {
-        if (row[3] === ci && row[0] === 2 && (row[4] === 2021 || row[4] === 2022) && row[4] >= r[0] && row[4] <= r[1] &&
-            covaxIdx.includes(row[1])) covaxMoney += row[vi];
+        if (row[3] === ci && row[0] === 2 && row[4] >= COVID_FROM && row[4] <= COVID_TO && row[4] >= r[0] && row[4] <= r[1] &&
+            covidIdx.includes(row[1])) covidMoney[row[1]] = (covidMoney[row[1]] || 0) + row[vi];
       }
-      if (covaxMoney > 1e6)
-        notes.push("IHME's 2021–22 figures most likely include COVAX vaccines and other COVID-19 response.");
+      const covidFs = Object.keys(covidMoney).filter(k => covidMoney[k] > 1e6).map(k => M.funders[+k]);
+      if (covidFs.length) notes.push(covidNote(covidFs, !pieOn("cty-chart")));
     }
     showNotes("cty-note", notes);
     const chartEl = document.getElementById("cty-chart");
@@ -2581,10 +2683,10 @@
       if (pn) notes.push(pn);
       const gaps = (GAPS[s] || []).filter(gp => gp.to >= r[0] && gp.from <= r[1] && has(gp.f)).map(gp => gp.text);
       if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
-      const covaxYears = [2021, 2022].filter(y => y >= r[0] && y <= r[1]).map(y => y - r[0]);
-      const covaxMoney = COVAX_FUNDERS.reduce((a, f) => a + covaxYears.reduce((b, k) => b + (series[M.funders.indexOf(f)][k] || 0), 0), 0);
-      if (si === 2 && covaxMoney > 1e6)
-        notes.push("IHME's 2021–22 figures most likely include COVAX vaccines allocated to countries under Gavi, along with other COVID-19 response.");
+      const covidYears = ys.map((y, k) => y >= COVID_FROM && y <= COVID_TO ? k : -1).filter(k => k >= 0);
+      const covidMin = state.perPerson ? 0 : 1e6;   // per person, any amount counts
+      const covidFs = COVID_FUNDERS.filter(f => covidYears.reduce((b, k) => b + (series[M.funders.indexOf(f)][k] || 0), 0) > covidMin);
+      if (si === 2 && covidFs.length) notes.push(covidNote(covidFs, !pieOn("cty-chart")));
     }
     showNotes("cty-note", notes);
 
@@ -2713,7 +2815,7 @@
     // In PPP there's no figure for money outside countries (no recipient, so no PPP factor), so those columns go
     const showOut = state.dollars !== "ppp";
     document.getElementById("src-footnote").textContent = showOut
-      ? "* IATI's money outside country totals is only available for the US and IDA, because d-portal's country totals don't return regional money; \"n/a\" marks the funders without it."
+      ? "* IATI's money outside country totals is only available for the US and IDA (health), because d-portal's country totals don't return regional money; \"n/a\" marks the funders without it."
       : "Money outside country totals isn't shown in PPP: it has no recipient country, so there's no PPP factor to apply.";
     const head = `<thead><tr><th rowspan="2">Funder</th><th class="group" colspan="5">In country totals</th>` +
       (showOut ? `<th class="group" colspan="3">Outside country totals</th>` : "") + `</tr><tr>` +
@@ -2900,9 +3002,13 @@
   function renderShare() {
     const si = state.source, s = M.sources[si], vi = valIdx(), r = rangeFor(si);
     const target = TARGETS[state.shTarget];
+    const isDebt = state.shTarget === "debt";
+    document.getElementById("sh-basis").options[1].text = isDebt ? "Today (latest rating)" : "Today (FY27)";
+    const basisText = isDebt
+      ? (state.shBasis === "then" && HAS_DEBT_HISTORY ? "using each year's IMF–World Bank rating" : `using the IMF–World Bank rating as of ${M.debt_as_of || "the latest list"}`)
+      : (state.shBasis === "then" ? "classified as they were when the money was disbursed" : "on today's (FY27) classification");
     document.getElementById("sh-lede").textContent =
-      `Share of each funder's health aid to countries that went to ${target}, ${state.shBasis === "then" ? "classified as they were when the money was disbursed" : "on today's (FY27) classification"}. ` +
-      "Money outside country totals is left out of both sides.";
+      `Share of each funder's country-level health aid that went to ${target}, ${basisText}. Money outside country totals is left out of both sides.`;
     if (!r) {
       showNotes("sh-note", []);
       drawOrEmpty("sh-chart", "sh-empty", [], null, `${s}'s country-level data cover ${span(COV[s])}. Choose years in that range.`);
@@ -2936,7 +3042,12 @@
     const pnS = pppNote(ROWS.filter(row => row[0] === si && row[4] >= r[0] && row[4] <= r[1]));
     if (pnS) notes.push(pnS);
     notes.push("Hollow points mark years when a funder's health aid to countries was under $20m, where shares can swing on small amounts.");
-    if (state.shBasis === "now") notes.push("On today's classification, a falling share can simply mean countries have moved up an income group.");
+    if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM) notes.push(covidNote(COVID_FUNDERS, false));
+    // Why the "when disbursed" and "today" columns differ
+    const changeWhy = { low: "countries have since moved up an income group", lowlmic: "countries have since moved up an income group",
+      ida: "countries have since moved from IDA-only to blend or IBRD lending", fcv: "countries have since left the World Bank's fragile list",
+      debt: HAS_DEBT_HISTORY ? "countries' debt ratings have changed since the money was disbursed" : "" }[state.shTarget];
+    if (changeWhy) notes.push(`The table's "when disbursed" and "today" columns differ when ${changeWhy}.`);
     showNotes("sh-note", notes);
 
     const chartEl = document.getElementById("sh-chart");
@@ -2959,8 +3070,8 @@
     chartEl.setAttribute("aria-label", `Share of each funder's ${s} health aid going to ${target}, ${span(r)}`);
     CHART_SOURCES["sh-chart"] = [s];
     CHART_SI["sh-chart"] = si;
-    CHART_TITLE["sh-chart"] = `${s}: share of each funder's health aid to countries going to ${target} ` +
-      `(${state.shBasis === "then" ? "when disbursed" : "FY27"}), ${span(r)}`;
+    CHART_TITLE["sh-chart"] = `${s}: share of each funder's country-level health aid going to ${target} ` +
+      `(${state.shBasis === "then" ? "when disbursed" : isDebt ? "latest rating" : "FY27"}), ${span(r)}`;
     drawOrEmpty("sh-chart", "sh-empty", traces.length > 1 ? traces : [],
       baseLayout({ xaxis: yearAxis(ys, si, narrow),
                    yaxis: { showgrid: false, zeroline: false, tickformat: ".0%", range: [0, 1], fixedrange: true },
