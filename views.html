@@ -610,8 +610,10 @@
           multilateral funders.</li>
         <li><b>UN agencies report little to the CRS themselves,</b> mainly what they spend from their own core budgets.
           Earmarked money they receive is reported by the donor; this page credits it to the agency.</li>
-        <li><b>IATI can count earmarked money twice,</b> once as the donor's disbursement to an agency and again as that
-          agency's expenditure. This page doesn't remove that double counting.</li>
+        <li><b>Earmarked money in IATI</b> would otherwise count twice, once as the donor's disbursement to an agency and
+          again as that agency's spending. Money the UK and the US send through the six multilateral funders is taken out
+          of their IATI totals where IATI shows who received it. Australia's and France's can't be identified, and money
+          the multilaterals pass to each other stays with both, so IATI's all-funder totals can still count a little twice.</li>
         <li><b>Money outside country totals</b> is regional, global, or "developing countries, unspecified." IATI returns
           almost none of it except for the US and IDA (Health), so its column is mostly blank.</li>
         <li><b>Coverage differs by year:</b> IHME's country-level data end in 2023, the CRS in 2024, and IATI's latest year
@@ -1312,7 +1314,7 @@
     // Notes
     const notes = [];
     if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so this view shows ${span(r)}.`);
-    if (state.funder === "all" && si === 0) notes.push("This adds funders together. In IATI, money donors pass through UN agencies and the other multilateral funders can appear twice, once under each, so treat IATI's all-funder totals as indicative.");
+    if (state.funder === "all" && si === 0) notes.push("This adds funders together. IATI's totals leave out the UK's and the US's money to the other funders where IATI identifies it, but some money can still appear twice, so treat IATI's all-funder totals as indicative.");
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars"));
     const gaps = (GAPS[s] || []).filter(g => inView(g.f) && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
@@ -1948,7 +1950,7 @@
       (hasFocus ? `The chart adds up every country's activities by ${isGF ? "disease" : "type of support"}. ` : "") +
       (f === IDA_LABEL ? "IDA projects count as health by the sector codes the World Bank reports to IATI, so a few outside health appear: " +
         "the Democratic Republic of Congo's Urban Water Supply Project, for example, is coded entirely to health, in the CRS as well as in IATI. " : "") +
-      `Activities always come from IATI, whatever source is selected above, and those spread over several countries are left out. ` +
+      `Activities always come from IATI, whatever source is selected above. Those with no recipient country are left out, and those covering several countries are split by country. ` +
       `Click a country to open it, or an identifier to see the activity on d-portal.` + (rA[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
     // Chart: the Global Fund by disease, Gavi by type of support, across every country (IDA's activities have no such split)
     if (hasFocus) {
@@ -2334,7 +2336,7 @@
     const how = pick === "all" ? "The chart groups them by funder, with the Global Fund's grants by disease and Gavi's support by type"
       : pick === "Global Fund" ? "The chart groups the grants by disease" : pick === "Gavi" ? "The chart groups Gavi's support by type" : "The chart shows the total";
     text.textContent = `IATI disbursements from ${who} to ${c[1]}, ${span(r)}, in ${dollarsLabel()}. ${how}, and the table below lists each activity. ` +
-      `Only the Global Fund, Gavi, and IDA (Health) have project-level data so far. Activities spread over several countries are left out, so totals can differ slightly from the charts above.` +
+      `Only the Global Fund, Gavi, and IDA (Health) have project-level data so far. Activities come from a separate IATI download, so totals can differ slightly from the charts above.` +
       (r[1] >= partialYear ? ` ${partialYear} is a partial year.` : "");
     const ys = seq(r[0], r[1]);
     // One bar segment per group (funder and focus), in a fixed order and color
@@ -2638,7 +2640,7 @@
       if (state.perPerson) notes.push("Per person divides each year's health aid by the UN's population estimate for that year (World Population Prospects 2024).");
       const pn = pppNote(ROWS.filter(row => row[3] === ci && row[4] >= r[0] && row[4] <= r[1]));
       if (pn) notes.push(pn);
-      if (all) notes.push("This adds funders together. In IATI, money passed through UN agencies can appear twice; the CRS and IHME are designed to avoid counting the same dollar twice.");
+      if (all) notes.push("This adds funders together. In IATI, some money passed through the multilateral funders can still appear twice; the CRS and IHME are designed to avoid counting the same dollar twice.");
       const gaps = M.sources.flatMap(x => (GAPS[x] || []).filter(gp => (all || gp.f === M.funders[fi]) && gp.to >= r[0] && gp.from <= r[1])
         .map(gp => `${gp.text}`));
       if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
@@ -2853,7 +2855,7 @@
       inC[i].map(v => `<td class="num">${v ? fmt(v) : dash}</td>`).join("") +
       `<td class="num">${ratio(inC[i][0], inC[i][1])}</td><td class="num">${ratio(inC[i][2], inC[i][1])}</td>` +
       (showOut ? outC[i].map((v, si) => `<td class="num">${(si === 0 && !iatiOutside.has(i)) || v === null ? '<span class="dim">n/a</span>' : (v ? fmt(v) : dash)}</td>`).join("") : "") + "</tr>").join("");
-    // All funders together: the CRS and IHME count each dollar once; IATI can count earmarked money twice
+    // All funders together: the CRS and IHME count each dollar once; IATI can still count some earmarked money twice
     const allIn = M.sources.map((_, k) => inC.reduce((a, f) => a + f[k], 0));
     const allOut = M.sources.map((_, k) => outC.reduce((a, f) => a + f[k], 0));
     const totalRow = `<tr class="total"><td>All funders (IATI may double count)</td>` +
@@ -3060,7 +3062,7 @@
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "dotted lines"));
     const shGaps = (GAPS[s] || []).filter(g => g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (shGaps.length) notes.push("Reporting gaps: " + shGaps.join("; ") + ".");
-    if (si === 0) notes.push("The dashed all-funder line adds funders together, so in IATI it can count money passed through UN agencies twice.");
+    if (si === 0) notes.push("The dashed all-funder line adds funders together, so in IATI it can still count some money passed through the multilateral funders twice.");
     if (state.shTarget === "debt") notes.push(HAS_DEBT_HISTORY
       ? (state.shBasis === "then" ? DEBT_HISTORY_NOTE : `"Today" uses the IMF–World Bank rating as of ${DEBT_AS_OF || "the latest list"} for every year.`)
       : `Debt risk is the IMF–World Bank rating as of ${DEBT_AS_OF || "the latest list"}, applied to every year, so "when disbursed" and "today" give the same result.`);
