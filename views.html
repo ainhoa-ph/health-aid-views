@@ -105,6 +105,10 @@
   td .share { color: var(--muted); font-size: .82rem; margin-left: 6px; }
   tr.total td { font-weight: 700; border-top: 2px solid var(--rule); }
   tr.selected td { background: #E3F0F2; }
+  #types-table td.sub { padding-left: 1.6em; }
+  #types-table tr.group-end td, #types-table td[rowspan] { border-bottom: 1px solid var(--rule); }
+  #types-table td.dim { font-size: .85rem; min-width: 18em; }
+  #types-table td.miss { min-width: 16em; }
   .table-scroll th:first-child, .table-scroll td:first-child { position: sticky; left: 0; background: var(--paper); z-index: 1; }
   .table-scroll tr.selected td:first-child { background: #E3F0F2; }
   /* When a table is wider than the screen: a shadow on the fixed first column, and a hint above */
@@ -268,8 +272,9 @@
 <div class="wrap">
   <header>
     <h1>Where Does Health Aid Go?</h1>
-    <p class="lede">Health aid from <span id="lede-funders">11</span> funders by recipient country, income group, and year,
-      <span id="lede-years">2015–2026</span>, drawn from IATI, the OECD CRS, and IHME. Internal draft: see the data dictionary
+    <p class="lede">Health aid from <span id="lede-funders">30</span> funders by recipient country, income group, and year,
+      <span id="lede-years">2015–2026</span>, drawn from IATI, the OECD CRS, and IHME. In the CRS and IHME, every other donor
+      is counted in four groups, so their totals cover all health aid to countries. Internal draft: see the data dictionary
       for definitions, known gaps, and how the sources differ.</p>
   </header>
 
@@ -394,6 +399,7 @@
     </div>
     <p class="period" id="fd-src-text"></p>
     <div class="table-scroll"><table id="fd-src-table"></table></div>
+    <ul class="footnote" id="fd-src-cov" hidden></ul>
 
     <section id="fd-agencies" hidden>
       <div class="section-head"><h2 class="section" id="fd-ag-title">By agency</h2><div class="view-toggle" data-for="fd-ag" role="group" aria-label="View" hidden><button type="button" data-mode="main" aria-pressed="true">Table</button><button type="button" data-mode="pie" aria-pressed="false">Pie</button></div></div>
@@ -578,6 +584,14 @@
     <p class="footnote" id="src-footnote">* IATI's money outside country totals is only available for the US and IDA (Health), because d-portal's
       country totals don't return regional money; "n/a" marks the funders without it.</p>
 
+    <div class="section-head">
+      <h2 class="section">What each funder type covers</h2>
+      <button class="dl" data-csv="types">Download CSV</button>
+    </div>
+    <p class="period" id="types-text"></p>
+    <p class="note" id="types-check" hidden></p>
+    <div class="table-scroll"><table id="types-table"></table></div>
+
     <section id="ad-block" hidden>
       <div class="section-head"><h2 class="section">Health aid from all donors, by source</h2></div>
       <p class="period" id="ad-text"></p>
@@ -606,14 +620,22 @@
       <summary>Why the sources differ</summary>
       <ul>
         <li><b>Bilateral donors look smaller in IHME,</b> because IHME records money under the organization that spends
-          it, such as an NGO or a UN agency. This page's CRS figures do the same only for money passed to the six
-          multilateral funders.</li>
+          it, such as an NGO or a UN agency. This page's CRS figures do the same only for money passed to the
+          multilateral funders (the Global Fund, Gavi, IDA, WHO, UNICEF, UNAIDS, UNFPA, UNRWA, and PAHO).
+          IHME's NGO group holds much of the difference.</li>
+        <li><b>The groups cover every other donor</b> in the CRS and IHME: other bilaterals, other multilaterals,
+          other foundations, and, in IHME only, NGOs. IATI has no group totals, since adding every IATI publisher
+          would count money passed between them twice.</li>
+        <li><b>The Asian, Inter-American, and African Development Banks come from the CRS only.</b> IHME counts their
+          regular, non-concessional loans, which aren't aid, and their IATI data can't tell the two apart, so they're left
+          out of both, as IBRD is.</li>
         <li><b>UN agencies report little to the CRS themselves,</b> mainly what they spend from their own core budgets.
           Earmarked money they receive is reported by the donor; this page credits it to the agency.</li>
         <li><b>Earmarked money in IATI</b> would otherwise count twice, once as the donor's disbursement to an agency and
-          again as that agency's spending. Money the UK and the US send through the six multilateral funders is taken out
-          of their IATI totals where IATI shows who received it. Australia's and France's can't be identified, and money
-          the multilaterals pass to each other stays with both, so IATI's all-funder totals can still count a little twice.</li>
+          again as that agency's spending. Donors' money to the multilateral funders is taken out of their IATI totals
+          where IATI shows who received it, in years the agency publishes to IATI (never for PAHO or UNFPA, from 2019 for
+          UNRWA). Germany's, Japan's, Australia's, and France's can't be identified, and money the multilaterals pass to
+          each other stays with both, so IATI's all-funder totals can still count a little twice.</li>
         <li><b>Money outside country totals</b> is regional, global, or "developing countries, unspecified." IATI returns
           almost none of it except for the US and IDA (Health), so its column is mostly blank.</li>
         <li><b>Coverage differs by year:</b> IHME's country-level data end in 2023, the CRS in 2024, and IATI's latest year
@@ -689,14 +711,211 @@
   // The three sources take CGD's first three data colors; no funder uses them, so an IATI bar never reads as one funder's money
   const SRC_COLORS = { IATI: CGD.teal, CRS: CGD.gold, IHME: CGD.blue };
   // Spread so that neighboring hues stay apart under common color blindness
-  // Funders need eleven colors that stay clear of the three source colors, of the Teal Black "All funders"
-  // line and of each other, including for common color blindness. CGD's palette has too few, so CGD Red,
-  // and Teal Gray are joined by one hue family per funder
+  // The original eleven funders need colors that stay clear of the three source colors, of the Teal Black
+  // "All funders" line and of each other, including for common color blindness. CGD's palette has too few,
+  // so CGD Red and Teal Gray are joined by one hue family per funder
   const FUNDER_COLORS = {
     "United States": CGD.red, "Global Fund": "#1F3A68", [IDA_LABEL]: "#9A6324", "Gavi": "#11A579",
     "UNICEF": "#80BA5A", "WHO": "#9467BD", "UNAIDS": "#CF1C90", "United Kingdom": "#E68310",
-    "France": "#808000", "Australia": "#C2B280", "Luxembourg": CGD.tealGray
+    "France": "#808000", "Australia": "#C2B280", "Luxembourg": CGD.tealGray,
+    // December 2026: the four largest added funders. Their hues were picked to stay as far as possible from the
+    // colors above in OKLab and under simulated color blindness; with this many funders some pairs are close,
+    // so charts always carry legends and hover labels
+    "Gates Foundation": "#4B2FD6", "Germany": "#9D1633", "Japan": "#E26BEA", "EU institutions": "#7C0F9D"
   };
+  // Only about fifteen colors can be told apart on one chart, so only the funders above get their own line
+  // on charts that show several funders. The other funders still have a color of their own, for tables,
+  // legends, and charts of one funder: picked to differ from the colors above and from each other in normal
+  // vision (OKLab), though with this many some pairs are close, so a name always sits beside the color
+  const EXTRA_COLORS = {
+    "Canada": "#643E0D", "UNFPA": "#1A67C2", "South Korea": "#F4839A", "Asian Development Bank": "#49A2FE",
+    "Inter-American Development Bank": "#F496F1", "African Development Bank": "#5C7AD3", "Saudi Arabia": "#15C3F2", "United Arab Emirates": "#676004",
+    "UNRWA": "#078543", "Sweden": "#D9639C", "Netherlands": "#954A7E", "Switzerland": "#564A96",
+    "Belgium": "#68344C", "Wellcome": "#7C504D", "PAHO": "#A79C11"
+  };
+  // On multi-funder charts, funders without a line of their own are summed by type, in a soft tint for the
+  // type (the groups of other donors take the tint too); NGOs (IHME only) belong to no type and stay gray.
+  // A chart shows at most TOP_FUNDERS funders on their own
+  const OTHER_COLOR = "#A3A9AC", TOP_FUNDERS = 8, AGG_COLOR = CGD.darkTeal;
+  const TYPE_TINTS = { multilateral: "#81899F", bilateral: "#B58769", foundation: "#B99FCC" };
+  const fcol = f => FUNDER_COLORS[f] || EXTRA_COLORS[f] || TYPE_TINTS[aggTypeOf(M.funders.indexOf(f))] || OTHER_COLOR;
+  const fcolOne = f => FUNDER_COLORS[f] || EXTRA_COLORS[f] || CGD.darkTeal;     // a funder shown alone
+  const isGroup = i => M.funder_types[i] === "group";
+  // Funders charted on their own: the largest in view among those with a color of their own (and a chosen
+  // funder, if any). The rest are summed by type ("Other multilateral funders" and so on) in the type's tint;
+  // a pool of one keeps its funder's name. series: one array of years per funder.
+  const POOL_LABELS = { multilateral: "Other multilateral funders", bilateral: "Other bilateral donors",
+                        foundation: "Other foundations", "": "Other donors" };
+  function foldFunders(series, keep = null) {
+    const tot = series.map(sumOf), has = series.map(a => a.some(v => v != null));
+    const shown = M.funders.map((_, i) => i).filter(i => has[i] && FUNDER_COLORS[M.funders[i]])
+      .sort((a, b) => tot[b] - tot[a]).slice(0, TOP_FUNDERS);
+    if (keep !== null && has[keep] && !shown.includes(keep)) shown.push(keep);
+    shown.sort((a, b) => tot[b] - tot[a]);
+    const rest = M.funders.map((_, i) => i).filter(i => has[i] && !shown.includes(i));
+    const n = series.length ? series[0].length : 0;
+    const pools = ["multilateral", "bilateral", "foundation", ""].map(t => {
+      const idx = rest.filter(i => (aggTypeOf(i) || "") === t).sort((a, b) => tot[b] - tot[a]);
+      if (!idx.length) return null;
+      const sr = Array.from({ length: n }, (_, k) =>
+        idx.some(i => series[i][k] != null) ? idx.reduce((a, i) => a + (series[i][k] || 0), 0) : null);
+      return { idx, series: sr, color: idx.length === 1 ? fcol(M.funders[idx[0]]) : t ? TYPE_TINTS[t] : OTHER_COLOR,
+               label: idx.length === 1 ? M.funders[idx[0]] : `${POOL_LABELS[t]} (${idx.length})` };
+    }).filter(Boolean);
+    return { shown, rest, pools };
+  }
+  // Which funders each pool adds up, for the notes under a chart
+  function poolNote(pools) {
+    const many = pools.filter(p => p.idx.length > 1);
+    return many.length ? many.map(p => `"${p.label.replace(/ \(\d+\)$/, "")}" adds up ${list(p.idx.map(i => theName(M.funders[i])))}`).join("; ") +
+      "; the table below shows each one." : "";
+  }
+  // Funder menus, grouped by type; within a type, alphabetical (the four groups keep their order)
+  const TYPE_LABELS = [["multilateral", "Multilateral funders"], ["bilateral", "Bilateral funders"],
+                       ["foundation", "Foundations"], ["group", "Other donors, in groups (CRS and IHME)"]];
+  // Funder types as one selection ("t:multilateral" and so on). A main type is every named funder of that
+  // type plus, in the CRS and IHME, its group of other donors; the EU institutions count as multilateral, as
+  // in the CRS. The multilateral subtypes add up to all multilateral funders: the other multilateral donors'
+  // largest health funders are moved into them by donor name (CRS) or channel (IHME), and the rest stay in
+  // "Remaining multilaterals". NGOs (IHME only) are a type of their own.
+  const AGG = [["multilateral", "All multilateral funders", 0], ["banks", "Development banks", 1], ["un", "UN agencies", 1],
+               ["ghi", "Global health initiatives", 1], ["eu", "EU institutions", 1], ["othermulti", "Remaining multilaterals", 1],
+               ["bilateral", "All bilateral donors", 0], ["foundation", "All foundations", 0], ["ngo", "NGOs (IHME only)", 0]];
+  const AGG_MAIN = new Set(["multilateral", "bilateral", "foundation", "ngo"]);
+  const GROUP_TYPE = { "Other bilaterals": "bilateral", "Other multilaterals": "multilateral", "Other foundations": "foundation" };
+  const aggTypeOf = i => isGroup(i) ? (GROUP_TYPE[M.funders[i]] || null) : M.funder_types[i];
+  const SUB_NAMED = { banks: [IDA_LABEL, "Asian Development Bank", "Inter-American Development Bank", "African Development Bank"],
+                      un: ["WHO", "UNICEF", "UNAIDS", "UNFPA", "UNRWA", "PAHO"], ghi: ["Global Fund", "Gavi"],
+                      eu: ["EU institutions"], othermulti: [] };
+  // Donors in the other multilateral donors that belong to a subtype, matched on the CRS donor name or IHME channel
+  const OM = M.funders.indexOf("Other multilaterals");
+  const OM_PARTS = [["ghi", "Unitaid", /unitaid/i], ["ghi", "CEPI", /\bcepi\b|coalition for epidemic/i],
+                    ["un", "WFP", /\bwfp\b|world food programme/i], ["un", "UNDP", /\bundp\b|united nations development programme/i]];
+  const omPartOf = a => (OM_PARTS.find(([, , re]) => re.test(M.agencies[a] || "")) || ["othermulti"])[0];
+  const partNames = k => OM_PARTS.filter(p => p[0] === k).map(p => p[1]);
+  // Each row's main type (12) and multilateral subtype (13)
+  const F_TYPE = M.funders.map((f, i) => aggTypeOf(i) || (f === "NGOs" ? "ngo" : null));
+  const F_SUB = M.funders.map(f => Object.keys(SUB_NAMED).find(k => SUB_NAMED[k].includes(f)) || null);
+  for (const r of ROWS) { r[12] = F_TYPE[r[1]]; r[13] = r[1] === OM ? omPartOf(r[2]) : F_SUB[r[1]]; }
+  const isAgg = v => typeof v === "string" && v.startsWith("t:");
+  const aggKey = v => v.slice(2);
+  const aggOk = x => AGG.some(([t]) => x === "t:" + t);
+  const aggLabel = v => (AGG.find(([t]) => v === "t:" + t) || ["", ""])[1];
+  // The funders in a type: those wholly in it, and the group only partly in it (a subtype's share of the other
+  // multilateral donors)
+  function aggParts(v) {
+    const k = aggKey(v), main = AGG_MAIN.has(k);
+    const full = M.funders.map((_, i) => i).filter(i => main ? F_TYPE[i] === k : F_SUB[i] === k);
+    return { full, partial: !main && ["ghi", "un", "othermulti"].includes(k) && OM >= 0 ? [OM] : [] };
+  }
+  const aggMembers = v => { const p = aggParts(v); return p.full.concat(p.partial); };
+  // The funders a menu value touches: null for all funders (or none chosen), otherwise a list of indices
+  const selMembers = v => v === "all" || v === "none" || v == null ? null : isAgg(v) ? aggMembers(v) : [+v];
+  // A test for the rows a menu value covers, or null for all funders
+  function selTest(v) {
+    if (v === "all" || v === "none" || v == null) return null;
+    if (isAgg(v)) { const k = aggKey(v); return AGG_MAIN.has(k) ? r => r[12] === k : r => r[13] === k; }
+    const i = +v; return r => r[1] === i;
+  }
+  const menuVal = v => isAgg(v) ? v : +v;
+  const NUM_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const numWord = n => n < 10 ? NUM_WORDS[n] : String(n);
+  // What each type covers in each source, where the data alone don't show it (shown with the type, and in the
+  // coverage table under Compare sources)
+  const COVERAGE_NOTES = {
+    multilateral: { IATI: "IATI has no figures for the other multilateral donors, and money one multilateral passes to another can appear twice.",
+      CRS: "Every multilateral that reports to the CRS, plus donors' money earmarked for the named ones. PAHO doesn't report, so only money earmarked for it is here, and the development banks count concessional lending only.",
+      IHME: "IHME has no regional development banks (left out because IHME counts their regular loans) and no UNRWA channel." },
+    banks: { IATI: "IATI has only IDA: the regional banks' IATI data don't separate aid from regular lending.",
+      CRS: "Concessional lending only: IDA and the regional banks' concessional windows. Other banks, such as the Islamic Development Bank and the OPEC Fund, are under Remaining multilaterals.",
+      IHME: "IHME has only IDA: the regional banks are left out because IHME counts their regular loans." },
+    un: { IATI: "IATI has no figures for UNFPA, PAHO, WFP, or UNDP, and UNRWA's start in 2019.",
+      CRS: "PAHO doesn't report to the CRS, so only money earmarked for it is here.",
+      IHME: "IHME has no channel for UNRWA, WFP, or UNDP." },
+    ghi: { IATI: "IATI has the Global Fund and Gavi only.",
+      CRS: "Unitaid and CEPI count only where the CRS lists them as donors.",
+      IHME: "Unitaid and CEPI spend mostly on global programs, so little of their money is in country totals." },
+    eu: { IATI: "The Commission's IATI data have little health money with a recipient country before 2020.",
+      CRS: "The Commission, including the European Development Fund.", IHME: "IHME's European Commission channel." },
+    othermulti: { IATI: "IATI has no figures for these donors.",
+      CRS: "Mostly development banks and funds other than the named ones, such as the OPEC Fund, the Arab Fund, and the Islamic Development Bank.",
+      IHME: "IHME's remaining channels, mostly global, so little of their money is in country totals." },
+    bilateral: { IATI: "IATI has no figures for the other bilateral donors.",
+      CRS: "Every bilateral donor that reports to the CRS, including non-DAC donors such as Saudi Arabia and the UAE. Money a donor earmarks for one of the named multilaterals counts under the multilateral.",
+      IHME: "IHME counts bilateral money that NGOs spend under NGOs, and money earmarked for multilaterals under the multilateral, so its bilateral totals are smaller than the CRS's." },
+    foundation: { IATI: "IATI has only the Gates Foundation, from 2021.",
+      CRS: "Only foundations that report to the OECD: the Gates Foundation, Wellcome (from 2017), and others such as the Susan T. Buffett Foundation and CIFF.",
+      IHME: "IHME tracks only the Gates Foundation and US foundations, so Wellcome and other non-US foundations aren't here." },
+    ngo: { IATI: "Not in IATI.", CRS: "Not in the CRS, which credits money that NGOs spend to the donor that gave it.",
+      IHME: "US and international NGOs, including money they receive from governments." }
+  };
+  // What a funder type adds up, shown when the type is chosen (si: the source in view, or null for all three)
+  function aggNote(v, si) {
+    const k = aggKey(v), { full } = aggParts(v), named = full.filter(i => !isGroup(i)), grp = full.filter(isGroup);
+    let n;
+    if (k === "ngo") n = FUNDER_NOTES["NGOs"];
+    else if (k === "eu") n = FUNDER_NOTES["EU institutions"];
+    else if (AGG_MAIN.has(k)) {
+      const kind = { multilateral: "multilateral funders", bilateral: "bilateral donors", foundation: "foundations" }[k];
+      n = `${aggLabel(v)} adds up the ${numWord(named.length)} ${kind} named on this page` +
+        (grp.length ? ` and, in the CRS and IHME, ${theName(M.funders[grp[0]])}` : "") + "; the table shows each one.";
+      if (k === "multilateral") n += " The EU institutions count as multilateral, as in the CRS. The subtypes under it in the menu add up to it.";
+    } else if (k === "othermulti") {
+      n = "Remaining multilaterals are the CRS's and IHME's other multilateral donors, other than " + list(OM_PARTS.map(p => p[1])) + ".";
+    } else {
+      const part = partNames(k);
+      n = `${aggLabel(v)}: ${list(named.map(i => theName(M.funders[i])))}` +
+        (part.length ? `, plus ${list(part)} from the other multilateral donors (CRS and IHME)` : "") + ".";
+    }
+    const cov = COVERAGE_NOTES[k] || {};
+    if (si == null) n += " " + M.sources.filter(x => cov[x]).map(x => cov[x].startsWith(x) ? cov[x] : `${x}: ${cov[x]}`).join(" ");
+    else if (cov[M.sources[si]]) n += " " + cov[M.sources[si]];
+    return n;
+  }
+  // What a type covers in one source over some years: its total, and which of its funders have data there
+  // (a subtype's share of the other multilateral donors is listed by donor name)
+  function aggCoverage(v, k, yrs, vi) {
+    const test = selTest(v), { full, partial } = aggParts(v);
+    let total = 0; const has = new Set(), partAgs = new Set();
+    for (const r of ROWS) {
+      if (r[0] !== k || r[4] < yrs[0] || r[4] > yrs[1] || !test(r)) continue;
+      total += r[vi] || 0;
+      if (!r[5]) continue;
+      if (partial.includes(r[1])) partAgs.add(r[2]); else has.add(r[1]);
+    }
+    const nm = i => isGroup(i) ? theName(M.funders[i]) : M.funders[i];
+    const have = full.filter(i => has.has(i)).map(nm), missing = full.filter(i => !has.has(i)).map(nm);
+    const key = aggKey(v), parts = OM_PARTS.filter(p => p[0] === key);
+    const agNames = [...partAgs].map(a => M.agencies[a] || "");
+    parts.forEach(([, name, re]) => (agNames.some(a => re.test(a)) ? have : missing).push(name));
+    if (key === "othermulti") (partAgs.size ? have : missing).push(theName("Other multilaterals"));
+    return { total, have, missing, n: full.length + parts.length + (key === "othermulti" ? 1 : 0) };
+  }
+  // A type as it reads in a sentence. In IATI, which has only the named funders that publish there, an "All"
+  // option says so ("the eight multilateral funders on this page that publish to IATI"), so a total is never
+  // read as every funder of that kind
+  function aggWho(v, si, r) {
+    const base = theName(aggLabel(v)), k = aggKey(v);
+    if (si !== 0 || !r || k === "eu") return base;
+    const c = aggCoverage(v, 0, r, valIdx());
+    if (!c.missing.length || !c.have.length) return base;
+    const kind = { multilateral: "multilateral funders", banks: "development banks", un: "UN agencies", ghi: "global health initiatives",
+                   othermulti: "remaining multilaterals", bilateral: "bilateral donors", foundation: "foundations", ngo: "NGOs" }[k];
+    const one = { multilateral: "multilateral funder", banks: "development bank", un: "UN agency", ghi: "global health initiative",
+                  othermulti: "remaining multilateral", bilateral: "bilateral donor", foundation: "foundation", ngo: "NGO" }[k];
+    return c.have.length === 1 ? `${theName(c.have[0]).replace(" (Health)", "")} (the only ${one} on this page that publishes to IATI)`
+      : `the ${numWord(c.have.length)} ${kind} on this page that publish to IATI`;
+  }
+  // Menus: the types first, the subtypes indented under all multilateral funders
+  function funderOptions(allLabel) {
+    return (allLabel ? `<option value="all">${allLabel}</option>` : "") +
+      `<optgroup label="Funder types">` + AGG.map(([t, lab, sub]) => `<option value="t:${t}">${sub ? "    " : ""}${lab}</option>`).join("") + "</optgroup>" +
+      TYPE_LABELS.map(([t, lab]) => {
+      const ix = M.funders.map((_, i) => i).filter(i => M.funder_types[i] === t);
+      if (t !== "group") ix.sort((a, b) => M.funders[a].localeCompare(M.funders[b]));
+      return ix.length ? `<optgroup label="${lab}">` + ix.map(i => `<option value="${i}">${esc(M.funders[i])}</option>`).join("") + "</optgroup>" : "";
+    }).join("");
+  }
   // Income and lending groups are ordered, so they run on a scale from CGD teal (poorest) to light blue;
   // "Not classified" stands apart in CGD gold
   // Ordered groups follow CGD's sequential order, darkest for the poorest: Teal, Light Teal, Blue, Light Blue
@@ -710,15 +929,49 @@
       { f: "WHO", from: 2015, to: 2019, text: "WHO reports little to IATI before 2020, so part of the rise in 2020 is WHO starting to report" },
       { f: "Australia", from: 2021, to: 2022, text: "Australia has no IATI data for 2021–22" },
       { f: "France", from: 2015, to: 2017, text: "France (AFD) reports nothing to IATI before 2018" },
-      { f: "UNAIDS", from: 2016, to: 2016, text: "UNAIDS has no IATI data for 2016" }
+      { f: "UNAIDS", from: 2016, to: 2016, text: "UNAIDS has no IATI data for 2016" },
+      { f: "Gates Foundation", from: 2015, to: 2020, text: "the Gates Foundation publishes only grants from the last five years to IATI, so it has no IATI data before 2021" },
+      { f: "EU institutions", from: 2015, to: 2019, text: "the European Commission's IATI data have almost no health money with a recipient country before 2020" },
+      { f: "Japan", from: 2015, to: 2015, text: "Japan has no IATI data for 2015" },
+      { f: "Japan", from: 2022, to: 2022, text: "Japan has no IATI data for 2022 (its Foreign Ministry publishes 2016–21 and JICA from 2023)" },
+      { f: "Switzerland", from: 2015, to: 2016, text: "Switzerland (SDC) has no IATI data before 2017" },
+      { f: "UNRWA", from: 2015, to: 2018, text: "UNRWA has no IATI data before 2019" }
     ],
     CRS: [
-      { f: "UNAIDS", from: 2020, to: 2021, text: "UNAIDS has no CRS data for 2020–21" }
+      { f: "UNAIDS", from: 2020, to: 2021, text: "UNAIDS has no CRS data for 2020–21" },
+      { f: "Wellcome", from: 2015, to: 2016, text: "Wellcome has no CRS data before 2017" }
     ],
     IHME: []
   };
-  // Funders with spending IHME codes as COVID-19 in 2020–23 (September 2026 release; UNAIDS and Luxembourg have almost none)
-  const COVID_FUNDERS = ["Gavi", "Global Fund", IDA_LABEL, "WHO", "UNICEF", "United States", "United Kingdom", "France", "Australia"];
+  // What each funder's figures cover, where it differs from the rest (shown when the funder is chosen)
+  const FUNDER_NOTES = {
+    "Luxembourg": "Luxembourg doesn't publish to IATI.",
+    "Gates Foundation": "Most of the Gates Foundation's health money goes to global programs and organizations rather than to one country: in the CRS, about three-quarters of it is outside country totals, so country views show only part of its giving. Its IATI data start in 2021.",
+    "Germany": "Germany's IATI figures come from BMZ (including the KfW and GIZ projects it funds), the Federal Foreign Office, and GIZ's separately reported work, and add up to about two-thirds of its CRS total. About a third of BMZ's health money is reported as expenditure. Much of its 2022 peak is KfW's COVID-19 loans to Peru and Indonesia.",
+    "Japan": "Japan's IATI data are patchy: its Foreign Ministry publishes 2016–21 and JICA from 2023, with nothing for 2015 or 2022. Much of its 2021–22 peak is JICA's COVID-19 emergency support loans.",
+    "EU institutions": "The EU institutions are the European Commission, including the European Development Fund, and its humanitarian aid office (ECHO). The European Investment Bank isn't in this page's IATI figures. The Commission's IATI data have little health money with a recipient country before 2020.",
+    "Canada": "Canada names the UN agencies it funds in its IATI data, so its money to UNICEF, WHO, UNFPA, and PAHO is credited to them, in IATI as in the CRS.",
+    "UNFPA": "UNFPA's CRS figures are its own core spending plus money donors earmark for it, which this page credits to UNFPA. UNFPA isn't in this page's IATI figures: d-portal holds only its 2024 data.",
+    "South Korea": "South Korea's IATI data start in 2025, so it isn't in this page's IATI figures.",
+    "Asian Development Bank": "From the CRS only, which counts concessional lending. IHME and IATI include the bank's regular loans, which aren't aid. Much of its 2021 peak is COVID-19 vaccine lending, such as to Bangladesh.",
+    "Inter-American Development Bank": "From the CRS only, which counts concessional lending. IHME and IATI include the bank's regular loans, which aren't aid.",
+    "African Development Bank": "Includes the African Development Fund. From the CRS only, which counts concessional lending. IHME and IATI include the bank's regular loans, which aren't aid.",
+    "Saudi Arabia": "Saudi Arabia's IATI figures cover only KSrelief, its humanitarian agency, which publishes through OCHA.",
+    "United Arab Emirates": "The United Arab Emirates doesn't publish to IATI.",
+    "UNRWA": "UNRWA serves Palestine refugees in Gaza, the West Bank, Jordan, Lebanon, and Syria. IHME has no UNRWA channel, and its IATI data start in 2019.",
+    "Sweden": "Sweden publishes to IATI for its whole government, so its IATI total (about 1.4 times the CRS's) likely includes health money from agencies other than Sida and the Foreign Ministry.",
+    "Switzerland": "Switzerland's IATI figures cover SDC only, from 2017; SECO doesn't publish to IATI.",
+    "Belgium": "Belgium isn't in this page's IATI figures: what its development cooperation directorate (DGD) publishes covers about a fifth of its CRS total.",
+    "Wellcome": "Wellcome mostly funds research. It reports to the CRS from 2017 and isn't in IHME or IATI.",
+    "PAHO": "PAHO doesn't report to the CRS, so its CRS figures are only money donors earmark for it; IHME covers its own spending. It isn't in IATI.",
+    "Other bilaterals": "Every bilateral donor not named on this page, such as Italy, Norway, Ireland, Spain, and Denmark (CRS and IHME only). On the income group tab, the CRS splits the group by donor.",
+    "Other multilaterals": "Every other multilateral, such as the OPEC Fund, the Arab Fund, and the Islamic Development Bank (CRS and IHME only). In IHME it includes global funds such as Unitaid and CEPI, whose money almost all goes to global programs rather than to countries.",
+    "Other foundations": "Every foundation other than Gates and Wellcome that reports to the CRS, such as the Susan T. Buffett Foundation and the Children's Investment Fund Foundation; in IHME, US foundations other than Gates. Not in IATI.",
+    "NGOs": "IHME only: money NGOs spend, including what they receive from governments. The CRS credits that money to the government that gave it, which is much of why IHME shows bilateral donors as smaller."
+  };
+  // Funders whose spending IHME can code as COVID-19 in 2020–23: all of them in IHME (the notes check the amounts
+  // where they can, and only name Gavi, the Global Fund and IDA)
+  const COVID_FUNDERS = M.funders.slice();
   const COVID_FROM = 2020, COVID_TO = 2023;
   function covidNote(fs, overTime = true) {
     const parts = [];
@@ -757,7 +1010,7 @@
     if ((v = pick("from", x => /^\d{4}$/.test(x)))) state.from = clampYear(+v);
     if ((v = pick("to", x => /^\d{4}$/.test(x)))) state.to = clampYear(+v);
     if (state.from > state.to) [state.from, state.to] = [state.to, state.from];
-    if ((v = pick("f", x => x === "all" || M.funders.includes(fname(x))))) state.funder = v === "all" ? "all" : String(M.funders.indexOf(fname(v)));
+    if ((v = pick("f", x => x === "all" || aggOk(x) || M.funders.includes(fname(x))))) state.funder = v === "all" || aggOk(v) ? v : String(M.funders.indexOf(fname(v)));
     if ((v = pick("g", x => ["income", "lending", "fcv", "debt", "sov"].includes(x)))) state.groupby = v;
     if ((v = pick("ag", x => M.agencies.includes(x)))) state.agency = String(M.agencies.indexOf(v));
     if ((v = pick("pp", x => x === "1" || x === "0"))) state.perPerson = v === "1";
@@ -765,11 +1018,11 @@
     if ((v = pick("b", x => x === "then" || x === "now"))) state.basis = v;
     if ((v = pick("c", x => C.some(c => c[0] === x)))) state.country = C.findIndex(c => c[0] === v);
     if ((v = pick("cm", x => x === "funders" || x === "sources"))) state.ctyMode = v;
-    if ((v = pick("cf", x => x === "all" || M.funders.includes(fname(x))))) state.ctyFunder = v === "all" ? "all" : M.funders.indexOf(fname(v));
+    if ((v = pick("cf", x => x === "all" || aggOk(x) || M.funders.includes(fname(x))))) state.ctyFunder = v === "all" || aggOk(v) ? v : M.funders.indexOf(fname(v));
     if ((v = pick("st", x => ["low", "ida", "lowlmic", "fcv", "debt"].includes(x)))) state.shTarget = v;
     if ((v = pick("sb", x => x === "then" || x === "now"))) state.shBasis = v;
-    if ((v = pick("sf", x => x === "none" || M.funders.includes(fname(x))))) state.shFocus = v === "none" ? "none" : M.funders.indexOf(fname(v));
-    if ((v = pick("fd", x => M.funders.includes(fname(x))))) state.fdFunder = M.funders.indexOf(fname(v));
+    if ((v = pick("sf", x => x === "none" || aggOk(x) || M.funders.includes(fname(x))))) state.shFocus = v === "none" || aggOk(v) ? v : M.funders.indexOf(fname(v));
+    if ((v = pick("fd", x => aggOk(x) || M.funders.includes(fname(x))))) state.fdFunder = aggOk(v) ? v : M.funders.indexOf(fname(v));
     if ((v = pick("ft", x => ["low", "ida", "lowlmic", "fcv", "debt"].includes(x)))) state.fdTarget = v;
     if ((v = pick("fg", x => /^[0-4]$/.test(x)))) state.fdGroup = +v;
     if ((v = pick("pie", x => /^[a-z,]+$/.test(x)))) state.pies = v;
@@ -780,12 +1033,12 @@
   }
   const hashParams = st => new URLSearchParams({
       tab: st.tab, src: M.sources[st.source], usd: st.dollars, from: st.from, to: st.to,
-      f: st.funder === "all" ? "all" : M.funders[+st.funder], g: st.groupby, b: st.basis,
+      f: st.funder === "all" || isAgg(st.funder) ? st.funder : M.funders[+st.funder], g: st.groupby, b: st.basis,
       c: C[st.country] ? C[st.country][0] : "", cm: st.ctyMode,
-      cf: st.ctyFunder === "all" ? "all" : M.funders[st.ctyFunder],
-      st: st.shTarget, sb: st.shBasis, sf: st.shFocus === "none" ? "none" : M.funders[st.shFocus],
+      cf: st.ctyFunder === "all" || isAgg(st.ctyFunder) ? st.ctyFunder : M.funders[st.ctyFunder],
+      st: st.shTarget, sb: st.shBasis, sf: st.shFocus === "none" || isAgg(st.shFocus) ? st.shFocus : M.funders[st.shFocus],
       ag: st.agency === "all" ? "all" : M.agencies[+st.agency], pp: st.perPerson ? "1" : "0", af: st.actFunder,
-      fd: M.funders[st.fdFunder], ft: st.fdTarget,
+      fd: isAgg(st.fdFunder) ? st.fdFunder : M.funders[st.fdFunder], ft: st.fdTarget,
       rk: st.rankTop, frk: st.rankFd, mp: st.minPopTop ? "1" : "0", fmp: st.minPopFd ? "1" : "0" });
   // The address keeps only the settings that differ from the defaults, so the default view is the plain page address
   function writeHash() {
@@ -847,8 +1100,12 @@
   }
   const seq = (a, b) => { const o = []; for (let y = a; y <= b; y++) o.push(y); return o; };
   // How many funders each source has data for, and how to say it ("all 11 funders", "the 10 funders with IATI data")
-  const N_IN = M.sources.map((_, si) => new Set(ROWS.filter(r => r[0] === si).map(r => r[1])).size);
-  const fundersIn = si => N_IN[si] === M.funders.length ? `the ${N_IN[si]} funders` : `the ${N_IN[si]} funders with ${M.sources[si]} data`;
+  // Named funders and groups are counted apart: "the 26 funders with CRS data and the groups of other donors"
+  const N_IN = M.sources.map((_, si) => new Set(ROWS.filter(r => r[0] === si && !isGroup(r[1])).map(r => r[1])).size);
+  const G_IN = M.sources.map((_, si) => new Set(ROWS.filter(r => r[0] === si && isGroup(r[1])).map(r => r[1])).size);
+  const N_NAMED = M.funders.filter((f, i) => !isGroup(i)).length;
+  const fundersIn = si => (N_IN[si] === N_NAMED ? `the ${N_IN[si]} funders` : `the ${N_IN[si]} funders with ${M.sources[si]} data`) +
+    (G_IN[si] ? " and the groups of other donors" : "");
   const span = r => r[0] === r[1] ? String(r[0]) : r[0] + "–" + r[1];
   const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + (a.length > 2 ? "," : "") + " and " + a[a.length - 1];   // with a serial comma
 
@@ -1124,7 +1381,7 @@
     return [main, seg];
   }
 
-  document.getElementById("lede-funders").textContent = M.funders.length;
+  document.getElementById("lede-funders").textContent = M.funders.filter((f, i) => !isGroup(i)).length;
   document.getElementById("lede-years").textContent = span([Math.min(...M.sources.map(x => COV[x][0])), Math.max(...M.sources.map(x => COV[x][1]))]);
 
   // ---- Tabs -------------------------------------------------------------------------
@@ -1160,8 +1417,7 @@
 
   // ---- By income group ----------------------------------------------------------------
   const incFunder = document.getElementById("inc-funder");
-  incFunder.innerHTML = '<option value="all">All funders</option>' +
-    M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  incFunder.innerHTML = funderOptions("All funders");
   incFunder.value = state.funder;
   incFunder.addEventListener("change", e => { state.funder = e.target.value; state.agency = "all"; render(); });
   document.getElementById("inc-agency").addEventListener("change", e => { state.agency = e.target.value; render(); });
@@ -1224,8 +1480,9 @@
     "country's latest staff report (published 2023–2026), applied to every year. It measures a broader risk than the low-income " +
     "framework's risk of external debt distress, so the two scales aren't directly comparable. Countries rated under the low-income " +
     "framework, and those without a recent published assessment, are \"Not rated.\"";
-  const isBilateral = i => M.funder_types[i] === "bilateral";
-  const inView = f => state.funder === "all" || M.funders[+state.funder] === f;
+  // Agencies: the bilaterals and the EU institutions; in a group, the "agencies" are the donors in it
+  const isBilateral = i => M.funder_types[i] === "bilateral" || M.funder_types[i] === "group" || M.funders[i] === "EU institutions";
+  const inView = f => { const m = selMembers(state.funder); return !m || m.includes(M.funders.indexOf(f)); };
 
   // Fill the agency menu for a bilateral funder (CRS and IATI only)
   function syncAgencyMenu(fSel, si) {
@@ -1237,9 +1494,10 @@
     // Only worth showing when there are at least two agencies to choose between
     field.hidden = ags.length < 2;
     if (ags.length < 2) { state.agency = "all"; return; }
+    field.firstChild.textContent = isGroup(fSel) ? "Donor " : "Agency ";
     const key = fSel + ":" + ags.join(",");
     if (sel.dataset.key !== key) {
-      sel.innerHTML = '<option value="all">All agencies</option>' + ags.map(a => `<option value="${a}">${esc(M.agencies[a])}</option>`).join("");
+      sel.innerHTML = `<option value="all">${isGroup(fSel) ? "All donors" : "All agencies"}</option>` + ags.map(a => `<option value="${a}">${esc(M.agencies[a])}</option>`).join("");
       sel.dataset.key = key;
     }
     if (state.agency !== "all" && !ags.includes(+state.agency)) state.agency = "all";
@@ -1256,7 +1514,9 @@
     ib.options[1].text = state.groupby === "debt" || state.groupby === "sov" ? "Today (latest rating)" : "Today (FY27)";
     ib.value = latestOnly ? "now" : state.basis;
     // Agencies: only for a bilateral funder, and not in IHME, which has no agency split
-    const fSel = state.funder === "all" ? null : +state.funder;
+    const mem = selMembers(state.funder), test = selTest(state.funder), agg = isAgg(state.funder);
+    const fSel = mem && !agg ? mem[0] : null;          // one funder (agencies are shown only then)
+    const hl = agg ? new Set(aggParts(state.funder).full) : fSel !== null ? new Set([fSel]) : null;   // rows to highlight
     const byAgency = fSel !== null && isBilateral(fSel) && si !== 2 &&
       ROWS.some(r => r[1] === fSel && r[0] === si && r[6] !== 0);
     const agSel = byAgency && state.agency !== "all" ? +state.agency : null;
@@ -1286,7 +1546,7 @@
         if (!agRows.has(row[2])) agRows.set(row[2], names.map(() => 0));
         agRows.get(row[2])[g] += row[vi];
       }
-      if ((fSel === null || fSel === row[1]) && (agSel === null || agSel === row[2])) {
+      if ((!test || test(row)) && (agSel === null || agSel === row[2])) {
         byYear[g][row[4] - r[0]] += row[vi];
         inView_.push(row);
       }
@@ -1297,9 +1557,11 @@
     const missing = M.funders.filter((f, i) => !has[i]);
     let who;
     if (state.funder === "all") {
-      who = `all ${M.funders.length - missing.length} funders with ${s} data` +
-            (missing.length ? ` (${list(missing)} ${missing.length > 1 ? "have" : "has"} none)` : "");
-    } else who = M.funders[+state.funder] + (agSel !== null ? ` (${M.agencies[agSel]})` : "");
+      const nG = M.funders.filter((f, i) => has[i] && isGroup(i)).length, nF = M.funders.filter((f, i) => has[i] && !isGroup(i)).length;
+      const missF = missing.filter(f => !isGroup(M.funders.indexOf(f)));
+      who = nG ? `all ${nF} funders with ${s} data and the ${nG} groups of other donors`
+               : `the ${nF} funders with ${s} data` + (missF.length && missF.length <= 3 ? ` (${list(missF)} ${missF.length > 1 ? "have" : "has"} none)` : "");
+    } else who = agg ? aggWho(state.funder, si, r) : M.funders[fSel] + (agSel !== null ? ` (${M.agencies[agSel]})` : "");
     // The share going to the poorest group, as a one-line takeaway
     const KEY = { income: [[0], "low-income countries"], lending: [[0], "IDA-only countries"],
                   fcv: [[0], "fragile and conflict-affected countries"], debt: [[0, 1], "countries in or at high risk of debt distress"],
@@ -1308,24 +1570,30 @@
     const when = (state.groupby === "debt" && !(state.basis === "then" && HAS_DEBT_HISTORY)) || state.groupby === "sov" ? "on the latest rating"
       : state.basis === "then" ? "when the money was disbursed" : "as classified today";
     document.getElementById("inc-total").innerHTML =
-      `<b>${fmt(total)}</b> from ${esc(who)} in ${s}, ${span(r)}, in ${dollarsLabel()}.` +
+      `<b>${fmt(total)}</b> from ${esc(who)}${/IATI/.test(who) ? "" : ` in ${s}`}, ${span(r)}, in ${dollarsLabel()}.` +
       (total > 0 ? ` <b>${(100 * keyAmt / total).toFixed(1)}%</b> went to ${KEY[1]} (${when}).` : "");
 
     // Notes
     const notes = [];
     if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so this view shows ${span(r)}.`);
-    if (state.funder === "all" && si === 0) notes.push("This adds funders together. IATI's totals leave out the UK's and the US's money to the other funders where IATI identifies it, but some money can still appear twice, so treat IATI's all-funder totals as indicative.");
+    if (state.funder === "all" && si === 0) notes.push("This adds the funders that publish to IATI; IATI has no totals for the groups of other donors, so it isn't comparable with the CRS's or IHME's all-funder totals. Donors' money to the multilateral funders is left out of their IATI totals where IATI shows it, but some can still appear twice, so treat IATI's all-funder totals as indicative.");
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars"));
+    if (fSel !== null && FUNDER_NOTES[M.funders[fSel]]) notes.push(FUNDER_NOTES[M.funders[fSel]]);
+    if (agg) notes.push(aggNote(state.funder, si));
     const gaps = (GAPS[s] || []).filter(g => inView(g.f) && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
     if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM) {
-      const fs = state.funder === "all" ? COVID_FUNDERS : COVID_FUNDERS.filter(f => f === M.funders[+state.funder]);
+      const fs = COVID_FUNDERS.filter(inView);
       if (fs.length) notes.push(covidNote(fs, !pieOn("inc-chart")));
     }
     if (pppNote(inView_)) notes.push(pppNote(inView_));
     if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1]))
       notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
-    if (fSel !== null && isBilateral(fSel) && si === 2) notes.push("IHME has no agency split, so agencies aren't shown for IHME.");
+    if (fSel !== null && isBilateral(fSel) && si === 2) notes.push(isGroup(fSel) ? "In IHME, a group is split by channel rather than donor; choose CRS to see the donors in it." : "IHME has no agency split, so agencies aren't shown for IHME.");
+    if (state.funder === "all") {
+      const noData = M.funders.filter((f, i) => !has[i]);
+      if (noData.length) notes.push(`${s} has no data for ${list(noData.map(theName))}, so ${noData.length > 1 ? "they're" : "it's"} left out of the table.`);
+    }
     if (state.groupby === "debt")
       notes.push(state.basis === "then" && HAS_DEBT_HISTORY ? DEBT_HISTORY_NOTE
         : `Debt risk is the IMF–World Bank rating as of ${DEBT_AS_OF || "the latest list"}, applied to every year. Only countries eligible for the IMF's concessional lending are rated; the rest are "Not rated."`);
@@ -1351,7 +1619,7 @@
       text: byYear[g].map(fmt), textposition: "none",
       hovertemplate: "%{x} · " + n + ": %{text}<extra></extra>"
     })).filter((t, g) => byYear[g].some(v => v));
-    chartEl.setAttribute("aria-label", `${s} health aid ${state.funder === "all" ? "from all funders" : "from " + M.funders[+state.funder]} by ${groupWord} and year, ${span(r)}`);
+    chartEl.setAttribute("aria-label", `${s} health aid ${state.funder === "all" ? "from all funders" : "from " + who} by ${groupWord} and year, ${span(r)}`);
     CHART_SOURCES["inc-chart"] = [s];
     CHART_SI["inc-chart"] = si;
     CHART_TITLE["inc-chart"] = `${s}: health aid from ${who.replace(/ with .*$/, "")} by ${groupWord} ` +
@@ -1365,13 +1633,18 @@
     const cell = (v, t) => v ? `<td class="num">${fmt(v)}<span class="share">${pct(v, t)}</span></td>` : `<td class="num">${dash}</td>`;
     const head = `<thead><tr><th>Funder</th>${names.map((n, g) => keep[g] ? `<th class="num">${esc(n)}</th>` : "").join("")}<th class="num">Total</th></tr></thead>`;
     const allG = names.map((_, g) => byFunder.reduce((a, f) => a + f[g], 0)), allT = allG.reduce((a, b) => a + b, 0);
+    // Funders without data in this source are left out of the table (and listed in a note)
     const body = M.funders.map((f, i) => {
+      if (!has[i] && fSel !== i) return "";
       const t = byFunder[i].reduce((a, b) => a + b, 0);
-      const sel = state.funder !== "all" && +state.funder === i ? ' class="selected"' : "";
-      const name = `<td><span class="swatch" style="background:${FUNDER_COLORS[f]}"></span>${esc(f)}${has[i] ? "" : ` <span class="dim">(no ${s} data)</span>`}</td>`;
+      const sel = hl && hl.has(i) ? ' class="selected"' : "";
+      const name = `<td><span class="swatch" style="background:${fcol(f)}"></span>${esc(f)}${has[i] ? "" : ` <span class="dim">(no ${s} data)</span>`}</td>`;
       return `<tr${sel}>${name}${names.map((_, g) => keep[g] ? cell(byFunder[i][g], t) : "").join("")}<td class="num"><b>${has[i] ? fmt(t) : dash}</b></td></tr>`;
-    }).join("") +
-      `<tr class="total"><td>All funders${si === 0 ? " (may double count)" : ""}</td>${names.map((_, g) => keep[g] ? cell(allG[g], allT) : "").join("")}<td class="num">${fmt(allT)}</td></tr>`;
+    }).join("") + (agg ? (() => {
+      const g = byYear.map(a => a.reduce((x, y) => x + y, 0)), t = g.reduce((a, b) => a + b, 0);
+      return `<tr class="total selected"><td>${esc(aggLabel(state.funder))}${si === 0 && state.funder === "t:multilateral" ? " (may double count)" : ""}</td>` +
+        names.map((_, k) => keep[k] ? cell(g[k], t) : "").join("") + `<td class="num">${fmt(t)}</td></tr>`; })() : "") +
+      `<tr class="total"><td>${si === 0 ? "All funders with IATI data (may double count)" : "All funders and groups"}</td>${names.map((_, g) => keep[g] ? cell(allG[g], allT) : "").join("")}<td class="num">${fmt(allT)}</td></tr>`;
     if (byAgency) {
       const ags = [...agRows.entries()].map(([a, v]) => ({ a, v, t: v.reduce((x, y) => x + y, 0) })).sort((p, q) => q.t - p.t);
       const keepA = names.map((_, g) => ags.some(x => x.v[g]));
@@ -1397,14 +1670,14 @@
   // Top recipients for the selected source, funder and years
   function renderTop(si, r) {
     const s = M.sources[si], vi = valIdx();
-    const byC = new Map();
+    const byC = new Map(), test = selTest(state.funder), one = state.funder !== "all" && !isAgg(state.funder);
     for (const row of ROWS) {
       if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
-      if (state.funder !== "all" && +state.funder !== row[1]) continue;
-      if (state.agency !== "all" && state.funder !== "all" && isBilateral(+state.funder) && si !== 2 && +state.agency !== row[2]) continue;
+      if (test && !test(row)) continue;
+      if (state.agency !== "all" && one && isBilateral(+state.funder) && si !== 2 && +state.agency !== row[2]) continue;
       byC.set(row[3], (byC.get(row[3]) || 0) + (row[vi] || 0));
     }
-    const who = state.funder === "all" ? "all funders" : M.funders[+state.funder];
+    const who = state.funder === "all" ? "all funders" : isAgg(state.funder) ? theName(aggLabel(state.funder)) : M.funders[+state.funder];
     recipientsView("top-table", byC, r, { s, who, titleEl: "top-title", csvKey: "recipients" });
   }
 
@@ -1512,17 +1785,27 @@
 
   // ---- By funder: one funder's health aid, from every angle -------------------------------
   const fdFunder = document.getElementById("fd-funder"), fdTarget = document.getElementById("fd-target");
-  fdFunder.innerHTML = M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  fdFunder.innerHTML = funderOptions(null);
   fdFunder.value = state.fdFunder;
-  fdFunder.addEventListener("change", e => { state.fdFunder = +e.target.value; state.fdGroup = null; render(); });
+  fdFunder.addEventListener("change", e => { state.fdFunder = menuVal(e.target.value); state.fdGroup = null; render(); });
   fdTarget.value = state.fdTarget;
   fdTarget.addEventListener("change", e => { state.fdTarget = e.target.value; render(); });
   document.getElementById("fd-group-clear").addEventListener("click", () => { state.fdGroup = null; render(); });
   // Funder names as they read in a sentence, and their possessive ("the United States'", "IDA's")
   const theName = f => ({ "Global Fund": "the Global Fund", "United States": "the United States",
-                          "United Kingdom": "the United Kingdom" })[f] || f;
+                          "United Kingdom": "the United Kingdom", "Netherlands": "the Netherlands",
+                          "United Arab Emirates": "the United Arab Emirates", "EU institutions": "the EU institutions",
+                          "Gates Foundation": "the Gates Foundation", "Asian Development Bank": "the Asian Development Bank",
+                          "Inter-American Development Bank": "the Inter-American Development Bank",
+                          "African Development Bank": "the African Development Bank",
+                          "Other bilaterals": "other bilateral donors", "Other multilaterals": "other multilateral donors",
+                          "Other foundations": "other foundations", "NGOs": "NGOs",
+                          "All multilateral funders": "all multilateral funders", "All bilateral donors": "all bilateral donors",
+                          "All foundations": "all foundations", "Development banks": "the development banks",
+                          "UN agencies": "the UN agencies", "Global health initiatives": "the global health initiatives",
+                          "Remaining multilaterals": "the remaining multilaterals", "NGOs (IHME only)": "NGOs" })[f] || f;
   // "IDA (Health)'s" reads badly, and the phrase after it always says "health", so it becomes "IDA's"
-  const poss = n => n === IDA_LABEL ? "IDA's" : /(States|[A-Z]S)$/.test(n) ? n + "'" : n + "'s";
+  const poss = n => n === IDA_LABEL ? "IDA's" : /(States|[A-Z]S|Emirates|Netherlands|institutions|donors|funders|foundations|NGOs|banks|agencies|initiatives|multilaterals)$/.test(n) ? n + "'" : n + "'s";
   const capFirst = t => t ? t[0].toUpperCase() + t.slice(1) : t;
   const GROUP_NAMES = () => M.income_levels.concat(["Not classified"]);
   const incGroupOf = row => row[7] >= 0 ? row[7] : M.income_levels.length;   // income group when disbursed
@@ -1685,10 +1968,262 @@
         ["Sixth program with Cabo Verde (October 2026)", "https://gouvernement.lu/fr/actualites/toutes_actualites/communiques/2026/10-octobre/08-commisson-partenariat-cabo-verde.html"],
         ["Shift away from the Sahel and Senegal; Ukraine and Malawi (Paperjam, March 2026)", "https://paperjam.lu/article/cooperation-luxembourgeoise-agilite-et-innovation-en-tete"]
       ]
+    },
+    "Asian Development Bank": {
+      cards: [
+        ["Eligibility", "Countries are sorted by GNI per capita and creditworthiness into three groups: Group A gets concessional resources only, Group B gets concessional and regular loans, and Group C gets regular loans only. As of February 2026, 29 countries are eligible for concessional assistance, 18 in Group A and 11 in Group B."],
+        ["Allocation", "The Asian Development Fund's 14th replenishment (ADF 14) raised $5 billion for grant operations in 2025–2028, about 22% more than ADF 13, with about $4 billion for grants. In Group A, countries at high risk of debt distress get all-grant allocations, those at moderate risk half grants, and those at low risk concessional loans only. Country allocations follow concessionality, performance, population, and vulnerability, and ADB has committed at least 40% of grants to fragile and conflict-affected situations and 32.5% to small island developing states."],
+        ["Graduation", "Countries move between the groups under ADB's Graduation Policy as their income and creditworthiness change. Countries in the IDA gap (above IDA's income cutoff but not creditworthy enough for IBRD loans) can still borrow on concessional terms but get no ADF grant allocations."]
+      ],
+      src: [
+        ["ADB: allocation of ADF resources", "https://www.adb.org/what-we-do/funds/adf/allocation-adf-resources"],
+        ["ADB: Q&A on ADF 14 (May 2024)", "https://www.adb.org/news/features/qa-asian-development-fund-14"],
+        ["ADB evaluation approach paper, ADF 13 and 14 (2026)", "https://www.adb.org/sites/default/files/Evaluation%20Document/1173626/files/ce_adf-13-14_eap.pdf"]
+      ]
+    },
+    "Inter-American Development Bank": {
+      cards: [
+        ["Eligibility", "A country qualifies for concessional resources if its income per capita is below $2,834 (in 2015 prices), if it lacks the creditworthiness to borrow only on regular terms, or both. Guyana, Honduras, and Nicaragua currently get some concessional financing through blended loans, and Haiti gets grants from the IDB Grant Facility."],
+        ["Allocation", "Concessional resources are allocated every two years, most recently for 2025–2026, and countries can draw on them at any point in the period. The financing mix and how concessional it is depend on income, vulnerability and fragility, risk of debt distress, and a country's non-concessional external debt. Since 2017 the concessional loans have come from the bank's Ordinary Capital, after the Fund for Special Operations was folded into it."],
+        ["Terms", "A blended loan pairs regular and concessional money. For example, a $100 million loan to Honduras combined $60 million of regular Ordinary Capital (20-year maturity) with $40 million of concessional Ordinary Capital at 0.25% interest and a 40-year maturity."]
+      ],
+      src: [
+        ["IDB: concessional resources", "https://www.iadb.org/en/how-we-can-work-together/public-sector/financing-offerings/concessional-resources"],
+        ["IDB: financing solutions for public-sector borrowers", "https://www.iadb.org/en/how-we-can-work-together/public-sector/financing-solutions"],
+        ["IDB: transfer of the Fund for Special Operations to the Ordinary Capital", "https://iadb.org/en/news/idb-board-governors-approves-transfer-net-assets-fund-special-operations-resources-ordinary"],
+        ["IDB: $100 million for fiscal sustainability in Honduras", "https://www.iadb.org/en/news/honduras-strengthen-fiscal-sustainability-100-million-idb-financing"]
+      ]
+    },
+    "African Development Bank": {
+      cards: [
+        ["Eligibility", "The bank's Credit Policy sorts countries by income per capita and creditworthiness into African Development Fund-only (Category A), blend (Category B), and bank-only (Category C) countries. Gap countries are above the Fund's income cutoff but not creditworthy enough for regular loans. Countries at moderate or low risk of debt distress get concessional loans, on terms that differ between Fund-only, gap, and blend countries."],
+        ["Allocation", "The Fund's 17th replenishment (ADF-17) raised a record $11 billion from 43 partners in London in December 2025, for the next three years, 23% more than ADF-16's $8.9 billion. It will support 37 low-income and fragile countries, and for the first time the Fund can also borrow on markets during the cycle."],
+        ["Graduation", "Graduation moves a Fund-only country to blend or bank-only status, or a blend country to bank-only status. Reversal readmits a country to Fund financing when its income falls below the threshold or it is no longer creditworthy for regular loans."]
+      ],
+      src: [
+        ["AfDB: graduation and reversal under the Credit Policy", "https://www.afdb.org/en/node/20482"],
+        ["CGD: The African Development Fund replenishment (2025)", "https://www.cgdev.org/node/3134733"],
+        ["AfDB: ADF-17 outcome (December 2025)", "https://afdb.africa-newsroom.com/press/african-development-fund-mobilises-a-historic-11-billion-marking-a-new-era-of-african-ownership-and-investmentled-development?lang=en"],
+        ["Devex: African Development Fund raises a record $11 billion (December 2025)", "https://www.devex.com/news/african-development-bank-s-concessional-lending-arm-raises-record-11b-111589"]
+      ]
+    },
+    "UNFPA": {
+      cards: [
+        ["Eligibility", "For 2026–2029, UNFPA groups program countries into three tiers by their progress on its first three outcomes: Tier 1 covers the countries furthest behind, many of them least developed countries; Tier 2 those with mixed progress; and Tier 3 settings moving from providing services to supporting policy. The tiers are separate from its typologies by income, fragility, and demographic profile."],
+        ["Allocation", "Regular resources reach country offices through an allocation formula. For 2026–2029, UNFPA raised the weight on disaster risk vulnerability by 10% to send more to small island developing states. It expects about $5.6 billion in total resources over the four years, a conservative estimate."],
+        ["Graduation", "There is no graduation rule. In middle-income countries, UNFPA's support is moving upstream, toward demographic foresight, policy reform, and public financing, and cost-sharing by governments can pay for fuller support."]
+      ],
+      src: [
+        ["UNFPA strategic plan, 2026–2029", "https://www.unfpa.org/sites/default/files/board-documents/main-document/UNFPA%20Strategic%20Plan%202026-2029%20-%20FINAL%20-%2014Jul25.pdf"],
+        ["Strategic plan, annex 3: business model", "https://www.unfpa.org/sites/default/files/board-documents/DP.FPA_.2025.9%20-%20SP%202026-2029%20-%20Annex%203%20-%20Business%20Model%20-%20FINAL%20-%2011Jul25.pdf"],
+        ["UNFPA Executive Board checklist, annual session 2026", "https://www.unfpa.org/sites/default/files/board-documents/Checklist%202026_Annual%20Session%20of%20the%20UNFPA%20Executive%20Board.pdf"]
+      ]
+    },
+    "UNRWA": {
+      cards: [
+        ["Who it serves", "UNRWA provides services, including primary health care, directly to Palestine refugees registered with it in five fields: Gaza, the West Bank including East Jerusalem, Jordan, Lebanon, and Syria. It has long been their main primary health care provider."],
+        ["Funding", "Emergency work is funded through appeals: the 2026 flash appeal for the occupied Palestinian territory seeks $1.26 billion. In Gaza, UNRWA reported delivering about 15,000 health consultations a day in 2026. In January 2026, two of its health centres in East Jerusalem closed, affecting access to primary care for about 56,000 refugees."],
+        ["Outlook", "There is no graduation. In December 2025, the UN General Assembly extended UNRWA's mandate until June 30, 2029."]
+      ],
+      src: [
+        ["UN General Assembly resolution on UNRWA (December 2025)", "https://www.un.org/unispal/?p=314127"],
+        ["UNRWA statement to the World Health Assembly (2022)", "https://apps.who.int/gb/statements/WHA75/PDF/UNRWA.pdf"],
+        ["UNRWA statement to the World Health Assembly (2026)", "https://apps.who.int/gb/statements/WHA79/PDF/UNRWA-17.2.pdf"],
+        ["UNRWA flash appeal for the occupied Palestinian territory, 2026", "https://reliefweb.int/report/occupied-palestinian-territory/unrwa-occupied-palestinian-territory-flash-appeal-2026"]
+      ]
+    },
+    "PAHO": {
+      cards: [
+        ["Priority countries", "Since 2002, PAHO has named key countries that get priority for resources and technical cooperation. Under its 2020–2025 Budget Policy, using its Sustainable Health Index Expanded Plus, they were Belize, Bolivia, Guatemala, Haiti, Honduras, Nicaragua, Paraguay, and Suriname."],
+        ["Allocation", "The 2026–2027 program budget was approved at $762 million, of which $662 million is for base programs. A new Budget Policy for 2026–2031, presented to the Directing Council in September 2025, guides the split across countries, with three principles (alignment with PAHO's values, country focus, and operational flexibility) and four criteria (prioritization, progressivity, absorptive capacity, and adaptability)."],
+        ["Transition", "There is no graduation rule. The 2020–2025 policy set country targets that gradually reduced key countries' budgets relative to other countries. A 2024 external evaluation noted this could mean key countries were overbudgeted or that the formulas did not fully reflect their needs."]
+      ],
+      src: [
+        ["PAHO program budget 2024–2025: budget and key countries", "https://pbdigital.paho.org/en/pb-2024-2025/budget"],
+        ["PAHO program budget 2026–2027: budget", "https://pbdigital.paho.org/en/pb-2026-2027/budget"],
+        ["PAHO: what a key country is", "https://pbdigital.paho.org/node/252"],
+        ["Evaluation of the PAHO Budget Policy 2020–2025: brief (2024)", "https://pbdigital.paho.org/sites/default/files/evaluations/PAHO%20Brief%20Evaluation%20PBP%20-%20ENG%20-%202024.pdf"]
+      ]
+    },
+    "Germany": {
+      cards: [
+        ["Focus", "Under the reform plan the development ministry (BMZ) presented in January 2026, budget funds will go mainly to least developed countries, which are 27 of its 65 partner countries, and cooperation with emerging economies will in future take the form of repayable loans. Its health work will be carried out mainly through multilateral partners such as Gavi, the Global Fund, the Global Polio Eradication Initiative, the Pandemic Fund, and the Global Financing Facility."],
+        ["Allocation", "Set through the federal budget, not a formula. The BMZ's budget is €10.05 billion in 2026, and the 2027 draft lowers it to €9.47 billion. Germany has pledged €1 billion to the Global Fund for 2026–2028 and €600 million to Gavi through 2030."],
+        ["Exit and transition", "The BMZ will keep working with all its current partner countries, but bilateral health cooperation with individual partner countries will come to an end, along with several other bilateral programs outside its focus areas."]
+      ],
+      src: [
+        ["BMZ reform plan: Shaping the Future Together Globally (January 2026)", "https://www.bmz.de/resource/blob/292870/reform-plan-shaping-the-future-together-globally.pdf"],
+        ["BMZ reform plan: key points (January 2026)", "https://www.bmz.de/resource/blob/282846/key-points-shaping-the-future-together-globally.pdf"],
+        ["Bundestag debate on the BMZ's 2027 budget (September 2026)", "https://www.bundestag.de/dokumente/textarchiv/2026/kw37-de-entwicklung-1194746"],
+        ["Global Fund: Germany's pledges", "https://www.theglobalfund.org/en/government/profiles/germany"],
+        ["BMZ: Gavi pledge (June 2025)", "https://www.bmz.de/en/news/press-releases/germany-partner-in-the-fight-against-global-diseases-257176"]
+      ]
+    },
+    "Japan": {
+      cards: [
+        ["Focus", "The Development Cooperation Charter (June 2023) sets Japan's basic policies, including human security. Its Global Health Strategy (May 2022) centers on preparing for and responding to public health crises such as pandemics and on more resilient, equitable, and sustainable universal health coverage."],
+        ["Allocation", "Set through the annual budget, not a formula. For fiscal 2026, the foreign ministry's ODA budget includes ¥153.1 billion for grant aid and ¥150.0 billion for JICA's operations, each up 1.1%, the first rise in grant aid in three years. Japan has pledged up to ¥81 billion to the Global Fund for 2026–2028."],
+        ["Exit and transition", "No set rule. Under the 2023 Charter, Japan also proposes cooperation itself in areas where it has strengths (offer-type cooperation), rather than only responding to requests."]
+      ],
+      src: [
+        ["White Paper on Development Cooperation 2025 (March 2026)", "https://www.mofa.go.jp/files/101097942.pdf"],
+        ["Donor Tracker: Japan and global health", "https://donortracker.org/japan/globalhealth"],
+        ["MOFA: FY2026 ODA budget (Japanese)", "https://www.mofa.go.jp/mofaj/gaiko/oda/files/100961547.pdf"],
+        ["Foreign Minister's press conference on the FY2026 budget (December 2025)", "https://www.mofa.go.jp/press/kaiken/kaikenite_000001_00085.html"],
+        ["MOFA: pledge to the Global Fund for 2026–2028 (Japanese)", "https://www.mofa.go.jp/mofaj/ic/ghs/pageit_000001_02598.html"],
+        ["MOFA: offer-type cooperation", "https://www.mofa.go.jp/files/100891376.pdf"]
+      ]
+    },
+    "Canada": {
+      cards: [
+        ["Focus", "The Feminist International Assistance Policy (2017) put gender equality, climate action, and global health at the center of Canada's aid. Prime Minister Carney has said Canada no longer has an explicitly feminist foreign policy, and in February 2026 the government said aid would focus more on mutual prosperity with trading partners."],
+        ["Allocation", "Set through the federal budget, not a formula. Budget 2025 (November 2025) cuts the International Assistance Envelope by $2.7 billion over four years, rising to $861 million a year from 2028–29, and names global health as an area for reductions, saying Canada's contribution had grown disproportionately relative to similar economies. Canada pledged CAD 1.02 billion to the Global Fund for 2026–2028."],
+        ["Exit and transition", "No set rule: cuts follow budget decisions, and the budget gave few details about which programs would end."]
+      ],
+      src: [
+        ["Global Affairs Canada: adapting to the changing development context (2025)", "https://search.open.canada.ca/qpnotes/record/dfatd-maecd%2C00054-2025"],
+        ["Cooperation Canada: Budget 2025 aid cuts in context", "https://cooperation.ca/?p=91861"],
+        ["Global News: Budget 2025 and foreign aid", "https://globalnews.ca/news/11511224/federal-budget-2025-foreign-aid-cuts/"],
+        ["BNN Bloomberg: aid to focus on mutual prosperity (February 2026)", "https://www.bnnbloomberg.ca/business/politics/2026/02/04/canada-to-focus-foreign-aid-on-building-mutual-prosperity-with-trading-partners-mp/"],
+        ["Global Fund Eighth Replenishment pledges (November 2025)", "https://www.theglobalfund.org/en/news/2025/2025-11-21-global-fund-partners-demonstrate-unity-resolve-sustain-progress-strengthen-global-health-security/"]
+      ]
+    },
+    "South Korea": {
+      cards: [
+        ["Focus", "The Fourth Comprehensive Basic Plan for International Development Cooperation (2026–2030) prioritizes responses to climate, health, and food crises and support for vulnerable groups, and adds AI and culture as priority fields. Aid goes mainly to Asia and Africa."],
+        ["Allocation", "Set each year in the government's ODA plan, not by a formula. ODA for 2026 is 5.44 trillion won across 89 partner countries, down 1.07 trillion won from 2025, with 7.9% for health. The plan for 2027 proposes 6.3 trillion won, with 10.8% for health."],
+        ["Exit and transition", "No set rule. The government plans to cut the number of ODA projects to about 800 by 2030 and to let partner countries choose projects in line with their needs."]
+      ],
+      src: [
+        ["Newsis: 2026 ODA and the Fourth Basic Plan (Korean, February 2026)", "https://www.newsis.com/view/NISX20260224_0003524748"],
+        ["Korea.net: ODA plan for 2027 (July 2026)", "https://www.korea.net/NewsFocus/policies/view?articleId=296740"],
+        ["KPL: Korea's aid reform plan (February 2026)", "https://kpl.gov.la/detail.aspx?id=96999"],
+        ["OECD: Korea's development co-operation", "https://www.oecd.org/en/publications/whole-of-government-approaches-to-development-co-operation_cdc4d41f-en/korea_cb5f0db5-en.html"]
+      ]
+    },
+    "Saudi Arabia": {
+      cards: [
+        ["Focus", "Saudi development cooperation is aligned with Vision 2030 and the 2030 Agenda, and a national development cooperation strategy is being prepared. In 2024, 63% of its bilateral aid went to Asia outside the Middle East and 22% to the Middle East."],
+        ["Allocation", "No published formula. The Saudi Fund for Development (founded in 1974) makes concessional loans to governments, and KSrelief (2015) handles humanitarian aid; by August 2026, KSrelief had funded 749 health projects worth $2.13 billion since its founding. ODA was $5.6 billion in 2024 (0.45% of GNI), 91% of it in grants."],
+        ["Exit and transition", "No set rule. The Saudi Fund for Development's loans are not limited to particular regions."]
+      ],
+      src: [
+        ["OECD: Saudi Arabia's development co-operation profile", "https://www.oecd.org/en/publications/development-co-operation-profiles_04b376d7-en/saudi-arabia_8d6207ae-en.html"],
+        ["Arab News: KSrelief projects by sector (2026)", "https://www.arabnews.pk/saudi-arabia/saudi-humanitarian-aid-reaches-113-countries-3000040"]
+      ]
+    },
+    "United Arab Emirates": {
+      cards: [
+        ["Focus", "The 2022 update of the UAE's foreign assistance policy sets seven themes: women and girls' empowerment and protection, education, health, climate change, food security, infrastructure, and science, technology and innovation. In 2024, 43% of its bilateral aid went to the Middle East and 41% to Africa."],
+        ["Allocation", "No published formula. The Ministry of Foreign Affairs sets policy, the Abu Dhabi Fund for Development is the main public development fund, and UAE Aid, created in 2024, manages aid distribution. ODA was $3.4 billion in 2025, 0.61% of GNI."],
+        ["Humanitarian aid", "The UAE pledged $550 million to the UN's 2026 Global Humanitarian Overview, which seeks $33 billion."]
+      ],
+      src: [
+        ["OECD: United Arab Emirates' development co-operation profile", "https://www.oecd.org/en/publications/development-co-operation-profiles_04b376d7-en/united-arab-emirates_f39888ef-en.html"],
+        ["UAE Policy for Foreign Assistance (2022 update)", "https://www.mofa.gov.ae/-/media/The%20United%20Arab%20Emirates%20policy%20for%20foreign%20assistance%202022%20EN"],
+        ["UAE pledge to the UN's 2026 Global Humanitarian Overview (December 2025)", "https://www.mofa.gov.ae/en/MediaHub/News/2025/12/9/UAE-United-Nations"]
+      ]
+    },
+    "Sweden": {
+      cards: [
+        ["Focus", "Under the government's reform agenda, Sweden works bilaterally with at most 30 countries, and it has sharply raised support to Ukraine, to at least SEK 10 billion in 2026. In July 2026, Sida was given new strategies for 2026–2031 for the Democratic Republic of the Congo, Kenya, Rwanda, Sudan, Colombia, Guatemala, Cuba, and Bangladesh."],
+        ["Allocation", "Set through government strategies, not a formula. About SEK 43.7 billion of the 2026 state budget goes to international aid. Sweden has confirmed SEK 683 million for the Global Fund for 2026."],
+        ["Exit and transition", "Bilateral aid to Bolivia, Liberia, Mozambique, Myanmar, Tanzania, and Zimbabwe is being phased out in 2026, after five other bilateral strategies ended in 2024–2025. The minister said life-saving health work such as AIDS prevention would not be affected."]
+      ],
+      src: [
+        ["OECD peer review of Sweden (2026): summary", "https://www.oecd.org/en/publications/oecd-development-co-operation-peer-reviews-sweden-2026_88710625-en/full-report/executive-summary_663c0d5b.html"],
+        ["OECD peer review of Sweden (2026): progress since 2019", "https://www.oecd.org/en/publications/oecd-development-co-operation-peer-reviews-sweden-2026_88710625-en/full-report/progress-since-the-2019-dac-peer-review-recommendations_acaf8191.html"],
+        ["Government: phase-outs and Ukraine (December 2025)", "https://www.government.se/press-releases/2025/12/government-to-phase-out-development-assistance-to-zimbabwe-tanzania-mozambique-liberia-and-bolivia/"],
+        ["Government: new strategies for Africa, Latin America, and Asia (July 2026)", "https://government.se/press-releases/2026/07/government-overhauls-development-assistance-to-africa-latin-america-and-asia/"],
+        ["Riksdag: international aid in the 2026 budget", "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/_HD01UU2/"],
+        ["Human Rights Watch: donor cuts to global health (January 2026)", "https://www.hrw.org/news/2026/01/22/donor-nation-cuts-to-global-health-financing-affect-millions"],
+        ["Devex: Sweden cuts aid to five countries (December 2025)", "https://www.devex.com/news/sweden-cuts-aid-to-5-countries-to-free-up-financial-support-to-ukraine-111513"]
+      ]
+    },
+    "Netherlands": {
+      cards: [
+        ["Focus", "In February 2025, the then government refocused aid on Dutch interests in trade, security, and migration, building on water management, food security, and health, with security work concentrated in West Africa, the Horn of Africa, and the Middle East and North Africa. An April 2026 foreign policy letter frames development cooperation as part of equal partnerships with countries in the Global South."],
+        ["Allocation", "Set through the budget, not a formula. The 2025 policy set a structural cut of €2.4 billion a year from 2027. Core contributions to six multilateral health organizations fall from €172.6 million in 2025 to €141.6 million a year from 2026: the Global Fund from €60 million to €48.8 million and Gavi from €15 million to €12.4 million, for example, while WHO stays at €9.6 million."],
+        ["Exit and transition", "No set rule. Funding for gender equality, vocational and higher education, sport, and culture is ending, while funding for HIV/AIDS and for work against female genital mutilation and child marriage is to increase under the new framework from 2026."]
+      ],
+      src: [
+        ["Government: Dutch interests at the heart of development policy (February 2025)", "https://www.government.nl/latest/news/2025/02/20/minister-reinette-klever-dutch-interests-at-the-heart-of-development-policy"],
+        ["OECD: the Netherlands' development co-operation profile", "https://www.oecd.org/en/publications/development-co-operation-profiles_04b376d7-en/netherlands_08ef430f-en.html"],
+        ["Letter to parliament on contributions to multilateral health organizations (Dutch, October 2025)", "https://eerstekamer.nl/9370000/1/j4nvi0xeni9vr2l_j9vvkfvj6b325az/vmrnci99fxux/f=/vmrmchyvobzu.pdf"]
+      ]
+    },
+    "Switzerland": {
+      cards: [
+        ["Focus", "The International Cooperation Strategy 2025–2028 concentrates on 40 priority countries and seven protracted crises, and the Ukraine program takes about 13% of the budget. Health is a central priority, guided by the Foreign Policy Health Strategy 2019–2028."],
+        ["Allocation", "Parliament set a framework of CHF 11.12 billion for 2025–2028, then cut CHF 110 million from the 2025 budget and CHF 321 million from the 2026–2028 financial plan. Switzerland pledged CHF 64 million to the Global Fund for 2026–2028."],
+        ["Exit and transition", "Because of the cuts, Switzerland is ending bilateral cooperation in Bangladesh and Zambia by 2028, and in Albania only economic cooperation will continue from 2029. More withdrawals are expected by 2030."]
+      ],
+      src: [
+        ["SDC: International Cooperation Strategy 2025–2028", "https://www.deza.eda.admin.ch/en/switzerlands-international-cooperation-strategy-2025-2028"],
+        ["Swissinfo: programs for Albania, Bangladesh, and Zambia to end (January 2025)", "https://www.swissinfo.ch/eng/foreign-affairs/programs-for-albania-bangladesh-and-zambia-to-be-discontinued/88798306"],
+        ["Swissinfo: Swiss foreign aid under pressure", "https://www.swissinfo.ch/eng/foreign-affairs/swiss-foreign-aid-feels-financial-and-political-pressure/92512215"],
+        ["Switzerland's statement to the WHO Executive Board (EB158)", "https://apps.who.int/gb/statements/EB158/PDF/Switzerland-11.pdf"],
+        ["Global Fund: Switzerland's pledge (September 2025)", "https://www.theglobalfund.org/en/news/2025/2025-09-26-global-fund-applauds-switzerland-pledge-eighth-replenishment/"]
+      ]
+    },
+    "Belgium": {
+      cards: [
+        ["Focus", "Belgium's 2013 Law on Development Cooperation makes equal access to basic services, including health, a main priority. Government cooperation works with 14 partner countries, mostly least developed or fragile: Benin, Burkina Faso, Burundi, the Democratic Republic of the Congo, Guinea, Mali, Morocco, Mozambique, Niger, Rwanda, Senegal, Tanzania, Uganda, and the West Bank and Gaza Strip."],
+        ["Allocation", "Set through the budget, not a formula. The ODA budget is being cut gradually, by 25% by 2027. The cuts mainly target voluntary contributions to multilateral organizations beyond the mandatory ones, and humanitarian aid is protected, at €170 million in 2026."],
+        ["Exit and transition", "No set rule. Ongoing NGO projects continue until the end of 2026, but from 2027 fewer projects will qualify for funding."]
+      ],
+      src: [
+        ["OECD: Belgium's development co-operation profile", "https://www.oecd.org/en/publications/development-co-operation-profiles_04b376d7-en/belgium_61c41549-en.html"],
+        ["Brussels Times: Belgium to cut aid by 25%", "https://www.brusselstimes.com/belgium/1712775/belgium-to-cut-aid-budget-by-25-but-ongoing-projects-safe-until-2027-says-maxime-prevot/"],
+        ["Belga: Belgium's new humanitarian strategy", "https://www.belganewsagency.eu/belgium-sets-out-new-humanitarian-strategy"]
+      ]
+    },
+    "EU institutions": {
+      cards: [
+        ["Focus", "The EU Global Health Strategy (2022) and the Global Health Resilience Initiative adopted in May 2026 guide its health work, and health is a pillar of Global Gateway, the EU's external investment strategy. In December 2026, the Council endorsed the initiative's five priority areas and nine flagship initiatives, to start before 2028."],
+        ["Allocation", "Most development aid comes from the Neighbourhood, Development and International Cooperation Instrument (NDICI–Global Europe) for 2021–2027, which has mobilized more than €6 billion for health. In April 2026, the Commission announced it intends to pledge €700 million to the Global Fund's eighth replenishment, for grants carried out in 2027–2029, with €185 million available under the current budget."],
+        ["Outlook", "For 2028–2034, the Commission has proposed a single Global Europe Instrument of €200.3 billion, merging NDICI–Global Europe with other external instruments. It is still being negotiated."]
+      ],
+      src: [
+        ["European Commission: Global Health Resilience Initiative (May 2026)", "https://international-partnerships.ec.europa.eu/publications-library/global-health-resilience-initiative_en"],
+        ["EU support for health under Global Europe (May 2026)", "https://eu4armenia.eu/eu-strengthens-global-health-security-with-new-global-health-resilience-initiative/"],
+        ["Council conclusions on the Global Health Resilience Initiative (December 2026)", "https://data.consilium.europa.eu/doc/document/ST-17159-2026-INIT/en/pdf"],
+        ["European Commission: new global health commitments at the One Health Summit (April 2026)", "https://cyprus.representation.ec.europa.eu/news/commission-announces-new-global-health-commitments-one-health-summit-2026-04-07_en"],
+        ["European Parliament legislative train: Global Europe 2028–2034", "https://www.europarl.europa.eu/legislative-train/theme-development-deve/file-a-global-europe"]
+      ]
+    },
+    "Gates Foundation": {
+      cards: [
+        ["Focus", "Three goals guide the foundation to 2045: no mother, child, or baby dies of a preventable cause; the next generation grows up free of deadly infectious diseases; and hundreds of millions of people break free from poverty. It plans to put at least 70% of its funding over the next 20 years toward the first two."],
+        ["Allocation", "Set by the foundation's board, not a formula. The budget is a record $9 billion for 2026, to be held about steady for the next five years, with roughly 70% for global health and operating costs capped at $1.25 billion. It pledged $1.6 billion to Gavi for 2026–2030 and $912 million to the Global Fund for 2026–2028."],
+        ["Outlook", "The foundation plans to spend an additional $200 billion and close at the end of 2045. It says it will concentrate on scaling proven interventions such as immunization, nutrition, and maternal health care, and on new tools against malaria, tuberculosis, and other infectious diseases."]
+      ],
+      src: [
+        ["Gates Foundation: $9 billion annual payout (January 2026)", "https://www.gatesfoundation.org/ideas/media-center/press-releases/2026/01/historic-annual-budget-to-accelerate-mission"],
+        ["Gates Foundation annual letter: The road to 2045 (2026)", "https://www.gatesfoundation.org/ideas/articles/2026-gates-foundation-annual-letter"],
+        ["Gates Foundation: CEO's annual letter, press release (February 2026)", "https://www.gatesfoundation.org/?p=15097"],
+        ["Fortune/AP: Gates Foundation narrows its priorities (February 2026)", "https://fortune.com/2026/02/03/gates-foundation-doubles-down-on-foreign-aid-as-u-s-government-largely-withdraws/"],
+        ["Gates Foundation: Gavi pledge (June 2025)", "https://www.gatesfoundation.org/about/newsroom/press-releases/2025/06/global-health-leaders-pledge-gavi-support"],
+        ["Global Fund: Gates Foundation's pledges", "https://www.theglobalfund.org/en/private-sector-and-philanthropy/profiles/gates-foundation/"]
+      ]
+    },
+    "Wellcome": {
+      cards: [
+        ["Focus", "Wellcome mainly funds research: discovery research into life, health, and wellbeing, and work on three health challenges, namely infectious disease, mental health, and the health impacts of climate change. It gives particular attention to low- and middle-income countries in Africa, South Asia, and South-East Asia, where those impacts are greatest."],
+        ["Allocation", "Set by Wellcome, not a formula. It spent £1.9 billion (about $2.5 billion) on charitable activities in 2024/25 and aims to spend £16 billion over the ten years to 2032."],
+        ["Outlook", "No graduation or exit rules. Most money goes out through funding calls, whose eligibility, geography, and award size vary."]
+      ],
+      src: [
+        ["Wellcome: strategy", "https://wellcome.org/About-us/Strategy/"],
+        ["Wellcome: annual report", "https://wellcome.org/insights/reports/wellcome-annual-report"],
+        ["Wellcome Trust Finance: annual financial report", "https://www.investegate.co.uk/announcement/rns/wellcome-trust-finance-plc--57mc/annual-financial-report-/9349019"],
+        ["OECD: Wellcome's development co-operation profile", "https://www.oecd.org/en/publications/development-co-operation-profiles_04b376d7-en/wellcome-trust_e6fa248d-en.html"],
+        ["Inside Philanthropy: Wellcome Trust", "https://www.insidephilanthropy.com//grants-w/wellcome-trust"]
+      ]
     }
   };
 
-  const BILATERAL = ["United States", "United Kingdom", "France", "Australia", "Luxembourg"];
+  const BILATERAL = M.funders.filter((f, i) => M.funder_types[i] === "bilateral");
   const DAC_LIST_SRC = [["OECD: DAC List of ODA Recipients", "https://www.oecd.org/en/topics/sub-issues/oda-eligibility-and-conditions/dac-list-of-oda-recipients.html"],
     ["OECD: when and why countries stop being eligible for ODA", "https://www.oecd.org/en/blogs/2023/12/when-and-why-do-countries-stop-being-eligible-for-receiving-official-development-assistance.html"]];
   function renderPolicies(f) {
@@ -1705,8 +2240,12 @@
   }
 
   function renderFunder() {
-    const fi = state.fdFunder, f = M.funders[fi], si = state.source, s = M.sources[si], vi = valIdx(), r = rangeFor(si);
-    const color = FUNDER_COLORS[f], names = GROUP_NAMES(), colors = GROUP_COLORS.slice(0, M.income_levels.length).concat([NOT_CLASSIFIED]);
+    // One funder, or a funder type (its members added up)
+    const agg = isAgg(state.fdFunder), mem = agg ? aggMembers(state.fdFunder) : [state.fdFunder], mset = new Set(mem);
+    const test = selTest(agg ? state.fdFunder : String(state.fdFunder));
+    const fi = agg ? -1 : state.fdFunder, f = agg ? aggLabel(state.fdFunder) : M.funders[fi];
+    const si = state.source, s = M.sources[si], vi = valIdx(), r = rangeFor(si);
+    const color = fcolOne(f), names = GROUP_NAMES(), colors = GROUP_COLORS.slice(0, M.income_levels.length).concat([NOT_CLASSIFIED]);
     renderPolicies(f);
     const summary = document.getElementById("fd-summary");
     const notes = [];
@@ -1719,8 +2258,9 @@
       return;
     }
     if (r[0] !== state.from || r[1] !== state.to) notes.push(`${s}'s country-level data cover ${span(COV[s])}, so this view shows ${span(r)}.`);
+    const fWho = agg ? aggWho(state.fdFunder, si, r) : theName(f);   // in sentences and titles
     const ys = seq(r[0], r[1]);
-    const rows = ROWS.filter(row => row[0] === si && row[1] === fi && row[4] >= r[0] && row[4] <= r[1]);
+    const rows = ROWS.filter(row => row[0] === si && test(row) && row[4] >= r[0] && row[4] <= r[1]);
     const val = row => row[vi] || 0;
     const total = rows.reduce((a, row) => a + val(row), 0);
     const byC = new Map(), byYearG = names.map(() => ys.map(() => 0));
@@ -1733,10 +2273,10 @@
     // Summary sentence and headline cards
     const sh = v => total ? `${(100 * v / total).toFixed(1)}%` : "–";
     summary.innerHTML = total > 0
-      ? `In ${span(r)}, ${esc(theName(f))} gave <b>${fmt(total)}</b> in health aid to <b>${reached}</b> ${reached === 1 ? "country" : "countries"}, as ${s} records it (${dollarsLabel()}). ` +
+      ? `In ${span(r)}, ${esc(fWho)} gave <b>${fmt(total)}</b> in health aid to <b>${reached}</b> ${reached === 1 ? "country" : "countries"}, as ${s} records it (${dollarsLabel()}). ` +
         `<b>${sh(low)}</b> went to countries that were low-income at the time, and <b>${sh(ida)}</b> to IDA-only countries. ` +
-        `Its largest recipient was <b>${esc(C[top[0]][1])}</b>, with ${fmt(top[1])}.`
-      : `${s} records no health aid from ${esc(theName(f))} to countries in ${span(r)}.` +
+        `${agg ? "Their" : "Its"} largest recipient was <b>${esc(C[top[0]][1])}</b>, with ${fmt(top[1])}.`
+      : `${s} records no health aid from ${esc(fWho)} to countries in ${span(r)}.` +
         ` The table below shows what the other sources record.`;
     document.getElementById("fd-data-blocks").hidden = !(total > 0);
     document.getElementById("fd-top-block").hidden = !(total > 0);
@@ -1752,9 +2292,12 @@
 
     // Notes
     if (si === 0 && iatiRecentNote(r)) notes.push(iatiRecentNote(r, "hatched bars, dotted lines"));
-    const gaps = (GAPS[s] || []).filter(g => g.f === f && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
+    if (FUNDER_NOTES[f]) notes.push(FUNDER_NOTES[f]);
+    if (agg) notes.push(aggNote(state.fdFunder, si));
+    const gaps = (GAPS[s] || []).filter(g => mset.has(M.funders.indexOf(g.f)) && g.to >= r[0] && g.from <= r[1]).map(g => g.text);
     if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
-    if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM && COVID_FUNDERS.includes(f)) notes.push(covidNote([f], !pieOn("fd-inc-chart")));
+    const covidFs = mem.map(i => M.funders[i]).filter(x => COVID_FUNDERS.includes(x));
+    if (si === 2 && r[0] <= COVID_TO && r[1] >= COVID_FROM && covidFs.length) notes.push(covidNote(covidFs, !pieOn("fd-inc-chart")));
     if (si === 2 && IHME_PRELIM.some(y => y >= r[0] && y <= r[1]))
       notes.push(`IHME marks ${list(IHME_PRELIM.filter(y => y >= r[0] && y <= r[1]).map(String))} as preliminary.`);
     const pn = pppNote(rows); if (pn) notes.push(pn);
@@ -1771,8 +2314,8 @@
                            fgcolor: "#FFFFFF", fgopacity: 0.55, size: 7, solidity: 0.35 } },
       text: byYearG[g].map(fmt), textposition: "none", hovertemplate: "%{x} · " + n + ": %{text}<extra></extra>"
     })).filter((t, g) => byYearG[g].some(v => v));
-    document.getElementById("fd-inc-title").textContent = `${s}: health aid from ${theName(f)} by income group, ${span(r)}`;
-    CHART_TITLE["fd-inc-chart"] = `${s}: health aid from ${theName(f)} by income group (when disbursed), ${span(r)} (${dollarsLabel()})`;
+    document.getElementById("fd-inc-title").textContent = `${s}: health aid from ${fWho} by income group, ${span(r)}`;
+    CHART_TITLE["fd-inc-chart"] = `${s}: health aid from ${fWho} by income group (when disbursed), ${span(r)} (${dollarsLabel()})`;
     CHART_SOURCES["fd-inc-chart"] = [s]; CHART_SI["fd-inc-chart"] = si;
     drawOrEmpty("fd-inc-chart", "fd-inc-empty", traces,
       baseLayout({ barmode: "stack", xaxis: yearAxis(ys, si, isNarrow(incEl)), yaxis: moneyAxis(u) }),
@@ -1793,7 +2336,7 @@
       if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
       const v = val(row), k = row[4] - r[0], hit = inTarget(row, "then", t);
       aD[k] += v; if (hit) aN[k] += v;
-      if (row[1] === fi) { fD[k] += v; if (hit) fN[k] += v; }
+      if (test(row)) { fD[k] += v; if (hit) fN[k] += v; }
     }
     const ratio = (n, d) => n.map((x, k) => d[k] > 0 ? x / d[k] : null);
     const fShare = ratio(fN, fD), aShare = ratio(aN, aD);
@@ -1826,7 +2369,7 @@
         let tot = 0; const cs = new Set();
         let last = null;
         for (const row of ROWS) {
-          if (row[0] !== k || row[1] !== fi) continue;
+          if (row[0] !== k || !test(row)) continue;
           if ((row[5] || 0) > 0) last = Math.max(last || 0, row[4]);
           if (row[4] < o[0] || row[4] > o[1]) continue;
           tot += val(row); if (val(row) > 0) cs.add(row[3]);
@@ -1836,43 +2379,63 @@
       const crs = per[1].tot;
       srcText.textContent = `Health aid from ${theName(f)} to countries in ${span(o)}, the years all three sources cover, in ${dollarsLabel()}. ` +
         `The sources count money differently, so gaps between them are expected; Compare sources and the data dictionary explain why.`;
+      // For a funder type: which of its funders each source has, and what the source leaves out
+      const cov = agg ? M.sources.map((_, k) => aggCoverage(state.fdFunder, k, o, vi)) : null;
       document.getElementById("fd-src-table").innerHTML =
-        `<thead><tr><th>Source</th><th class="num">Total, ${span(o)}</th><th class="num">Relative to CRS</th><th class="num">Countries</th><th class="num">Latest year with data</th></tr></thead><tbody>` +
+        `<thead><tr><th>Source</th><th class="num">Total, ${span(o)}</th><th class="num">Relative to CRS</th><th class="num">Countries</th><th class="num">Latest year with data</th>` +
+        (agg ? `<th class="num">Funders with data</th><th>Not in this source</th>` : "") + `</tr></thead><tbody>` +
         per.map((p, k) => `<tr><td><span class="swatch" style="background:${SRC_COLORS[p.x]}"></span>${p.x}</td>` +
           `<td class="num">${p.tot ? fmt(p.tot) : dash}</td><td class="num">${k === 1 || !crs || !p.tot ? dash : (p.tot / crs).toFixed(2)}</td>` +
-          `<td class="num">${p.n || dash}</td><td class="num">${p.last || dash}</td></tr>`).join("") + "</tbody>";
+          `<td class="num">${p.n || dash}</td><td class="num">${p.last || dash}</td>` +
+          (agg ? `<td class="num">${cov[k].have.length} of ${cov[k].n}</td><td>${cov[k].missing.length ? esc(list(cov[k].missing)) : dash}</td>` : "") +
+          `</tr>`).join("") + "</tbody>";
+      const covEl = document.getElementById("fd-src-cov"), covNotes = agg ? COVERAGE_NOTES[aggKey(state.fdFunder)] || {} : {};
+      covEl.hidden = !agg;
+      covEl.innerHTML = agg ? M.sources.filter(x => covNotes[x]).map(x => `<li><b>${x}:</b> ${esc(covNotes[x])}</li>`).join("") : "";
       setCSV("fd-sources", ["funder", "years", "dollars", "source", "total", "relative_to_crs", "countries", "latest_year"],
         per.map((p, k) => [f, span(o), dollarsKey(), p.x, Math.round(p.tot), k === 1 || !crs ? "" : (p.tot / crs).toFixed(3), p.n, p.last || ""]),
         `funder_${f}_sources_${span(o)}_${dollarsFile()}`);
     } else {
       srcText.textContent = "The selected years don't overlap all three sources.";
       document.getElementById("fd-src-table").innerHTML = "";
+      document.getElementById("fd-src-cov").hidden = true;
     }
 
     // Agencies, for the bilateral funders (IHME has no agency split)
     const agBox = document.getElementById("fd-agencies");
     const byAg = new Map();
-    if (isBilateral(fi) && si !== 2) rows.forEach(row => byAg.set(row[2], (byAg.get(row[2]) || 0) + val(row)));
+    // A type with a single funder (EU institutions, NGOs) shows that funder's agencies, as the funder would
+    const parts = agg ? aggParts(state.fdFunder) : null;
+    const agFi = !agg ? fi : parts.full.length === 1 && !parts.partial.length ? parts.full[0] : null;
+    const aggB = agg && agFi === null;          // a type broken down by funder
+    const byDonor = aggB && !AGG_MAIN.has(aggKey(state.fdFunder));
+    const agKey = row => byDonor && row[1] === OM ? "a" + row[2] : "f" + row[1];
+    if (aggB) rows.forEach(row => byAg.set(agKey(row), (byAg.get(agKey(row)) || 0) + val(row)));
+    else if (isBilateral(agFi) && si !== 2) rows.forEach(row => byAg.set(row[2], (byAg.get(row[2]) || 0) + val(row)));
     const ags = [...byAg.entries()].filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+    const agName = a => !aggB ? M.agencies[a] : a[0] === "a" ? M.agencies[+a.slice(1)] : M.funders[+a.slice(1)];
+    const agColor = a => a[0] === "a" ? fcol("Other multilaterals") : fcol(M.funders[+a.slice(1)]);
+    const byWord = aggB ? "funder" : "agency";
     // One agency: a sentence, unless the agency is just the funder itself or "Other agencies"
-    const oneAg = ags.length === 1 && ![f, "Other agencies"].includes(M.agencies[ags[0][0]]);
+    const oneAg = ags.length === 1 && (aggB || ![f, "Other agencies"].includes(M.agencies[ags[0][0]]));
     agBox.hidden = !(ags.length >= 2 || oneAg);
     const agOne = document.getElementById("fd-ag-one");
     agOne.hidden = !oneAg;
     if (oneAg) {
-      document.getElementById("fd-ag-title").textContent = `${capFirst(poss(theName(f)))} health aid by agency, ${s}, ${span(r)}`;
-      agOne.textContent = `All of ${poss(theName(f))} health aid in ${s} comes from ${M.agencies[ags[0][0]]}.`;
+      document.getElementById("fd-ag-title").textContent = `${capFirst(poss(theName(f)))} health aid by ${byWord}, ${s}, ${span(r)}`;
+      agOne.textContent = aggB ? `In ${s}, all of this health aid comes from ${theName(agName(ags[0][0]))}.`
+        : `All of ${poss(theName(f))} health aid in ${s} comes from ${M.agencies[ags[0][0]]}.`;
       document.getElementById("fd-ag-table").closest(".table-scroll").hidden = true;
     }
     const agTog = document.querySelector('.view-toggle[data-for="fd-ag"]'), agPie = document.getElementById("fd-ag-pie");
-    const agPieOn = pieOn("fd-ag") && ags.length >= 2;
-    agTog.hidden = ags.length < 2;
+    const agPieOn = pieOn("fd-ag") && ags.length >= 2 && !aggB;     // a type's funders are listed, not charted
+    agTog.hidden = ags.length < 2 || aggB;
     if (ags.length >= 2) document.getElementById("fd-ag-table").closest(".table-scroll").hidden = agPieOn;
     agPie.hidden = !agPieOn;
     if (agPieOn) {
       // Each agency gets a shade of its funder's color, the funder's own color for its largest agency over all
       // years and sources, so an agency keeps its color whatever the years or source
-      const agTot = new Map(); ROWS.forEach(row => { if (row[1] === fi) agTot.set(row[2], (agTot.get(row[2]) || 0) + (row[5] || 0)); });
+      const agTot = new Map(); ROWS.forEach(row => { if (row[1] === agFi) agTot.set(row[2], (agTot.get(row[2]) || 0) + (row[5] || 0)); });
       const order = [...agTot.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
       const shades = [color, mixHex(color, "#000000", 0.45), mixHex(color, "#FFFFFF", 0.55), mixHex(color, "#000000", 0.2),
                       mixHex(color, "#FFFFFF", 0.8), mixHex(color, "#000000", 0.65)];
@@ -1882,10 +2445,10 @@
       Plotly.react(agPie, fig.traces, fig.layout, PLOT_CONFIG);
     } else Plotly.purge(agPie);
     if (ags.length >= 2) {
-      document.getElementById("fd-ag-title").textContent = `${capFirst(poss(theName(f)))} health aid by agency, ${s}, ${span(r)}`;
-      document.getElementById("fd-ag-table").innerHTML = `<thead><tr><th>Agency</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody>` +
-        ags.map(([a, v]) => `<tr><td>${esc(M.agencies[a])}</td><td class="num">${fmt(v)}</td><td class="num">${sh(v)}</td></tr>`).join("") +
-        `<tr class="total"><td>All agencies</td><td class="num">${fmt(total)}</td><td class="num">100%</td></tr></tbody>`;
+      document.getElementById("fd-ag-title").textContent = `${capFirst(poss(theName(f)))} health aid by ${byWord}, ${s}, ${span(r)}`;
+      document.getElementById("fd-ag-table").innerHTML = `<thead><tr><th>${aggB ? "Funder" : "Agency"}</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody>` +
+        ags.map(([a, v]) => `<tr><td>${aggB ? `<span class="swatch" style="background:${agColor(a)}"></span>` : ""}${esc(agName(a))}</td><td class="num">${fmt(v)}</td><td class="num">${sh(v)}</td></tr>`).join("") +
+        `<tr class="total"><td>${aggB ? "Total" : "All agencies"}</td><td class="num">${fmt(total)}</td><td class="num">100%</td></tr></tbody>`;
     }
 
     // Recipients, optionally only one income group (from a click on the chart)
@@ -1899,7 +2462,7 @@
         ? `Showing health aid to countries while they were <b>${esc(names[sel].toLowerCase())}</b> (a country's group today can differ). Shares are of that group's total.`
         : `Showing health aid to countries the World Bank hadn't classified at the time. Shares are of that group's total.`;
     } else chip.hidden = true;
-    recipientsView("fd-top-table", byCr, r, { s, who: f, titleEl: "fd-top-title", csvKey: "fd-recipients",
+    recipientsView("fd-top-table", byCr, r, { s, who: agg ? theName(f) : f, titleEl: "fd-top-title", csvKey: "fd-recipients",
                                               extraTitle: sel != null ? ` (${names[sel].toLowerCase()})` : "" });
 
     // Activities: the Global Fund, Gavi and IDA in IATI, across every country
@@ -2119,7 +2682,7 @@
   ctySel.value = state.country;
   ctySel.addEventListener("change", e => { state.country = +e.target.value; render(); });
   const ctyMode = document.getElementById("cty-mode"), ctyFunder = document.getElementById("cty-funder");
-  ctyFunder.innerHTML = '<option value="all">All funders</option>' + M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  ctyFunder.innerHTML = funderOptions("All funders");
   ctyMode.value = state.ctyMode; ctyFunder.value = state.ctyFunder;
   ctyMode.addEventListener("change", e => { state.ctyMode = e.target.value; render(); });
   const actFunder = document.getElementById("act-funder");
@@ -2128,7 +2691,7 @@
   const ctyMeasure = document.getElementById("cty-measure");
   ctyMeasure.value = state.perPerson ? "pp" : "total";
   ctyMeasure.addEventListener("change", e => { state.perPerson = e.target.value === "pp"; render(); });
-  ctyFunder.addEventListener("change", e => { state.ctyFunder = e.target.value === "all" ? "all" : +e.target.value; render(); });
+  ctyFunder.addEventListener("change", e => { state.ctyFunder = e.target.value === "all" ? "all" : menuVal(e.target.value); render(); });
 
   function renderGlobe(iso3, name) {
     const el = document.getElementById("cty-globe");
@@ -2613,8 +3176,10 @@
   // One funder, or all funders together, in a country: one line per source.
   // Each line stops at its source's last year.
   function renderCountrySources(c, ci, vi) {
-    const all = state.ctyFunder === "all", fi = all ? -1 : +state.ctyFunder;
-    const who = all ? "all funders" : M.funders[fi];
+    const all = state.ctyFunder === "all", agg = isAgg(state.ctyFunder), mem = selMembers(state.ctyFunder), mset = mem && new Set(mem);
+    const test = selTest(all ? "all" : String(state.ctyFunder));
+    const fi = all || agg ? -1 : +state.ctyFunder;
+    const who = all ? "all funders" : agg ? theName(aggLabel(state.ctyFunder)) : M.funders[fi];
     let lo = Infinity, hi = -Infinity;
     M.sources.forEach(x => { lo = Math.min(lo, COV[x][0]); hi = Math.max(hi, COV[x][1]); });
     const r = [Math.max(state.from, lo), Math.min(state.to, hi)];
@@ -2623,7 +3188,7 @@
     const ys = seq(r[0], r[1]);
     const series = M.sources.map(() => ys.map(() => null));
     for (const row of ROWS) {
-      if (row[3] !== ci || (!all && row[1] !== fi) || row[4] < r[0] || row[4] > r[1]) continue;
+      if (row[3] !== ci || (test && !test(row)) || row[4] < r[0] || row[4] > r[1]) continue;
       const k = row[4] - r[0];
       series[row[0]][k] = (series[row[0]][k] || 0) + row[vi];
     }
@@ -2641,11 +3206,12 @@
       const pn = pppNote(ROWS.filter(row => row[3] === ci && row[4] >= r[0] && row[4] <= r[1]));
       if (pn) notes.push(pn);
       if (all) notes.push("This adds funders together. In IATI, some money passed through the multilateral funders can still appear twice; the CRS and IHME are designed to avoid counting the same dollar twice.");
-      const gaps = M.sources.flatMap(x => (GAPS[x] || []).filter(gp => (all || gp.f === M.funders[fi]) && gp.to >= r[0] && gp.from <= r[1])
+      if (agg) notes.push(aggNote(state.ctyFunder, null));
+      const gaps = M.sources.flatMap(x => (GAPS[x] || []).filter(gp => (!mset || mset.has(M.funders.indexOf(gp.f))) && gp.to >= r[0] && gp.from <= r[1])
         .map(gp => `${gp.text}`));
       if (gaps.length) notes.push("Reporting gaps: " + gaps.join("; ") + ".");
       // Only for funders (or the chosen one) that gave the country more than $1m through IHME in 2020–23
-      const covidIdx = all ? COVID_FUNDERS.map(f => M.funders.indexOf(f)) : (COVID_FUNDERS.includes(M.funders[fi]) ? [fi] : []);
+      const covidIdx = all ? COVID_FUNDERS.map(f => M.funders.indexOf(f)) : mem.filter(i => COVID_FUNDERS.includes(M.funders[i]));
       const covidMoney = {};
       for (const row of ROWS) {
         if (row[3] === ci && row[0] === 2 && row[4] >= COVID_FROM && row[4] <= COVID_TO && row[4] >= r[0] && row[4] <= r[1] &&
@@ -2720,13 +3286,18 @@
     const chartEl = document.getElementById("cty-chart");
     const narrow = isNarrow(chartEl);
     const u = unitFor(Math.max(0, ...series.flat().filter(v => v != null)));
-    const traces = M.funders.flatMap((f, i) => {
-      if (!series[i].some(v => v != null)) return [];
-      const t = { type: "scatter", mode: "lines+markers", name: f, x: ys, y: series[i].map(v => v == null ? null : v / u.div),
-                  connectgaps: false, line: { color: FUNDER_COLORS[f], width: 2.5 }, marker: { size: loneSize(series[i]) },
-                  text: series[i].map(v => state.perPerson ? fmtPP(v) : fmt(v)), hovertemplate: "%{x} · " + f + ": %{text}<extra></extra>" };
+    // The largest funders on their own lines, the rest summed by type
+    const fold = foldFunders(series);
+    const lines = fold.shown.map(i => [M.funders[i], series[i], fcol(M.funders[i])])
+      .concat(fold.pools.map(p => [p.label, p.series, p.color]));
+    const traces = lines.flatMap(([f, sr, col]) => {
+      const t = { type: "scatter", mode: "lines+markers", name: f, x: ys, y: sr.map(v => v == null ? null : v / u.div),
+                  connectgaps: false, line: { color: col, width: 2.5 }, marker: { size: loneSize(sr) },
+                  text: sr.map(v => state.perPerson ? fmtPP(v) : fmt(v)), hovertemplate: "%{x} · " + f + ": %{text}<extra></extra>" };
       return si === 0 ? dotPartial(t, ys) : [t];
     });
+    const pnC = poolNote(fold.pools); if (pnC) notes.push(pnC);
+    showNotes("cty-note", notes);
     const label = `${s}: health aid to ${c[1]}${state.perPerson ? " per person" : ""} by funder, ${span(r)}`;
     CHART_SI["cty-chart"] = si;
     chartEl.setAttribute("aria-label", label);
@@ -2744,7 +3315,7 @@
         margin: { l: 64, r: narrow ? 16 : (direct ? 140 : 180), t: 10, b: 40 }
       }),
       `${s} has no health aid from these funders to ${c[1]} in ${span(r)}.`,
-      state.perPerson ? null : { slices: M.funders.map((f, i) => ({ label: f, value: sumOf(series[i]), color: FUNDER_COLORS[f] })) });
+      state.perPerson ? null : { slices: lines.map(([f, sr, col]) => ({ label: f, value: sumOf(sr), color: col })) });
   }
 
   // Table: totals in each source over the years all three cover, with an all-funder row
@@ -2775,13 +3346,14 @@
     totals.forEach((t, i) => { totals[i] = t.map(show); });
     allRow = allRow.map(show);
     const pick = state.ctyMode === "sources" ? state.ctyFunder : null;
+    const pickSet = pick !== null && pick !== "all" ? new Set(selMembers(pick)) : null;
     const cols = M.sources.map((x, k) => `<col${state.ctyMode === "funders" && k === si ? ' class="current"' : ""}>`).join("");
     const head = `<colgroup><col>${cols}</colgroup><thead><tr><th>Funder</th>` +
       M.sources.map(x => `<th class="num"><span class="swatch" style="background:${SRC_COLORS[x]}"></span>${x}</th>`).join("") + "</tr></thead>";
     const body = M.funders.map((f, i) => totals[i].some(v => v != null) ?
-      `<tr${pick !== null && pick !== "all" && +pick === i ? ' class="selected"' : ""}><td><span class="swatch" style="background:${FUNDER_COLORS[f]}"></span>${esc(f)}</td>` +
+      `<tr${pickSet && pickSet.has(i) ? ' class="selected"' : ""}><td><span class="swatch" style="background:${fcol(f)}"></span>${esc(f)}</td>` +
       totals[i].map(v => `<td class="num">${fmtCell(v)}</td>`).join("") + "</tr>" : "").join("");
-    const totalRow = body ? `<tr class="total${pick === "all" ? " selected" : ""}"><td>All funders (IATI may double count)</td>` +
+    const totalRow = body ? `<tr class="total${pick === "all" ? " selected" : ""}"><td>All funders and groups (IATI: named funders only, and may double count)</td>` +
       allRow.map(v => `<td class="num">${fmtCell(v)}</td>`).join("") + "</tr>" : "";
     document.getElementById("cty-table").innerHTML = head +
       `<tbody>${body ? body + totalRow : '<tr><td colspan="4" class="dim">No health aid recorded for this period.</td></tr>'}</tbody>`;
@@ -2833,10 +3405,12 @@
     CHART_SI["src-chart"] = -1;
     const srcNarrow = isNarrow(document.getElementById("src-chart"));
     CHART_TITLE["src-chart"] = `Health aid to countries by funder and source, ${span(o)} (${dollarsLabel()})`;
+    document.getElementById("src-chart").style.height = Math.max(520, 30 * order.length + 90) + "px";
     drawOrEmpty("src-chart", "src-empty", traces, baseLayout({
       // on a phone, a strip above the bars keeps the camera button off the first bar
       barmode: "group", margin: { l: 120, r: 16, t: srcNarrow ? 34 : 10, b: 40 },
-      xaxis: moneyAxis(u), yaxis: { autorange: "reversed", fixedrange: true },
+      // long names ("Inter-American Development Bank") widen the left margin as needed
+      xaxis: moneyAxis(u), yaxis: { autorange: "reversed", fixedrange: true, automargin: true },
       legend: { orientation: "h", y: -0.08, x: 0 }
     }), "");
 
@@ -2851,7 +3425,7 @@
       M.sources.map(s => `<th class="num">${s}</th>`).join("") +
       `<th class="num">IATI ÷ CRS</th><th class="num">IHME ÷ CRS</th>` +
       (showOut ? M.sources.map(s => `<th class="num">${s}${s === "IATI" ? "*" : ""}</th>`).join("") : "") + "</tr></thead>";
-    const body = order.map(i => `<tr><td><span class="swatch" style="background:${FUNDER_COLORS[M.funders[i]]}"></span>${esc(M.funders[i])}</td>` +
+    const body = order.map(i => `<tr><td><span class="swatch" style="background:${fcol(M.funders[i])}"></span>${esc(M.funders[i])}</td>` +
       inC[i].map(v => `<td class="num">${v ? fmt(v) : dash}</td>`).join("") +
       `<td class="num">${ratio(inC[i][0], inC[i][1])}</td><td class="num">${ratio(inC[i][2], inC[i][1])}</td>` +
       (showOut ? outC[i].map((v, si) => `<td class="num">${(si === 0 && !iatiOutside.has(i)) || v === null ? '<span class="dim">n/a</span>' : (v ? fmt(v) : dash)}</td>`).join("") : "") + "</tr>").join("");
@@ -2868,6 +3442,53 @@
                       ...outC[i].map((v, k) => k === 0 && !iatiOutside.has(i) ? "" : Math.round(v))])
         .concat([[span(o), dollarsKey(), "All funders", ...allIn.map(Math.round), "", ...allOut.slice(1).map(Math.round)]]),
       `sources_${span(o)}_${dollarsFile()}`);
+  }
+
+  // ---- What each funder type covers, in each source ---------------------------------------
+  // Every type and subtype, with its total in each source over the years all three cover, which of its
+  // funders the source has, and what the source leaves out. Two checks confirm that nothing falls between
+  // types: the multilateral subtypes add up to all multilateral funders, and the main types plus NGOs add
+  // up to all funders.
+  function renderTypes() {
+    const vi = valIdx(), o = overlap(), text = document.getElementById("types-text"), check = document.getElementById("types-check");
+    const tbl = document.getElementById("types-table");
+    if (!o) { text.textContent = "The selected years don't overlap all three sources."; tbl.innerHTML = ""; check.hidden = true; return; }
+    text.textContent = `Health aid to countries in ${span(o)}, the years all three sources cover, in ${dollarsLabel()}. ` +
+      `"Funders with data" counts the type's funders that have any health aid to countries in the source in those years; ` +
+      `the subtypes count Unitaid, CEPI, WFP, and UNDP, and the remaining multilaterals, as one entry each.`;
+    const all = M.sources.map(() => 0);
+    for (const r of ROWS) if (r[4] >= o[0] && r[4] <= o[1]) all[r[0]] += r[vi] || 0;
+    const cov = AGG.map(([t]) => M.sources.map((_, k) => aggCoverage("t:" + t, k, o, vi)));
+    // Checks: subtypes vs all multilaterals, main types vs all funders, and rows with no type
+    const tot = t => cov[AGG.findIndex(a => a[0] === t)].map(c => c.total);
+    const subs = AGG.filter(a => a[2]).map(a => tot(a[0]));
+    const problems = [];
+    M.sources.forEach((x, k) => {
+      const multi = tot("multilateral")[k], sub = subs.reduce((a, s) => a + s[k], 0);
+      if (Math.abs(multi - sub) > Math.max(1, 1e-6 * multi)) problems.push(`in ${x}, the multilateral subtypes add up to ${fmt(sub)}, not ${fmt(multi)}`);
+      const main = ["multilateral", "bilateral", "foundation", "ngo"].reduce((a, t) => a + tot(t)[k], 0);
+      if (Math.abs(all[k] - main) > Math.max(1, 1e-6 * all[k])) problems.push(`in ${x}, the main types add up to ${fmt(main)}, not ${fmt(all[k])}`);
+    });
+    const untyped = M.funders.filter((f, i) => !F_TYPE[i]);
+    if (untyped.length) problems.push(`${list(untyped)} ${untyped.length > 1 ? "have" : "has"} no type`);
+    check.hidden = false;
+    check.textContent = problems.length ? "Check: " + problems.join("; ") + "."
+      : "Checked: in each source, the multilateral subtypes add up to all multilateral funders, and the three main types plus NGOs add up to all funders, so no health aid falls between types.";
+    const head = `<thead><tr><th>Funder type</th><th>Source</th><th class="num">Total, ${span(o)}</th><th class="num">Share of the source's total</th>` +
+      `<th class="num">Funders with data</th><th>Not in this source</th><th>What the source covers</th></tr></thead>`;
+    const body = AGG.map(([t, lab, sub], a) => M.sources.map((x, k) => {
+      const c = cov[a][k], note = (COVERAGE_NOTES[t] || {})[x] || "";
+      return `<tr${k === 2 ? ' class="group-end"' : ""}>` + (k === 0 ? `<td rowspan="3"${sub ? ' class="sub"' : ""}>${esc(lab)}</td>` : "") +
+        `<td><span class="swatch" style="background:${SRC_COLORS[x]}"></span>${x}</td>` +
+        `<td class="num">${c.total ? fmt(c.total) : dash}</td><td class="num">${c.total && all[k] ? pct(c.total, all[k]) : dash}</td>` +
+        `<td class="num">${c.have.length} of ${c.n}</td><td class="miss">${c.missing.length ? esc(list(c.missing)) : dash}</td>` +
+        `<td class="dim">${esc(note)}</td></tr>`;
+    }).join("")).join("");
+    tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+    setCSV("types", ["years", "dollars", "funder_type", "source", "total", "share_of_source_total", "funders_with_data", "funders_in_type", "not_in_source", "source_covers"],
+      AGG.flatMap(([t, lab], a) => M.sources.map((x, k) => [span(o), dollarsKey(), lab, x, Math.round(cov[a][k].total),
+        all[k] ? (cov[a][k].total / all[k]).toFixed(4) : "", cov[a][k].have.length, cov[a][k].n, cov[a][k].missing.join("; "), (COVERAGE_NOTES[t] || {})[x] || ""])),
+      `funder_types_coverage_${span(o)}_${dollarsFile()}`);
   }
 
   // ---- All donors, by source, and the "which source is most reliable?" tests ----
@@ -3009,9 +3630,9 @@
   shTarget.addEventListener("change", e => { state.shTarget = e.target.value; render(); });
   shBasis.addEventListener("change", e => { state.shBasis = e.target.value; render(); });
   const shFocus = document.getElementById("sh-focus");
-  shFocus.innerHTML = '<option value="none">None (all funders equally)</option>' + M.funders.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  shFocus.innerHTML = '<option value="none">None (all funders equally)</option>' + funderOptions(null);
   shFocus.value = state.shFocus;
-  shFocus.addEventListener("change", e => { state.shFocus = e.target.value === "none" ? "none" : +e.target.value; render(); });
+  shFocus.addEventListener("change", e => { state.shFocus = e.target.value === "none" ? "none" : menuVal(e.target.value); render(); });
   const SMALL_YEAR = 2e7;   // years under $20m are drawn hollow: shares swing on small amounts
   const TARGETS = { low: "low-income countries", ida: "IDA-only countries", lowlmic: "low- and lower-middle-income countries",
                     fcv: "fragile and conflict-affected countries", debt: "countries in or at high risk of debt distress" };
@@ -3047,13 +3668,18 @@
     const ys = seq(r[0], r[1]);
     const tot = M.funders.map(() => ys.map(() => 0)), tgt = M.funders.map(() => ys.map(() => 0));
     const sumT = M.funders.map(() => 0), sumThen = M.funders.map(() => 0), sumNow = M.funders.map(() => 0);
+    // A funder type in focus, added up from its rows (a subtype takes part of the other multilateral donors)
+    const aTest = isAgg(state.shFocus) ? selTest(state.shFocus) : null;
+    const aT = ys.map(() => 0), aG = ys.map(() => 0), aS = { t: 0, then: 0, now: 0 };
     for (const row of ROWS) {
       if (row[0] !== si || row[4] < r[0] || row[4] > r[1]) continue;
       const k = row[4] - r[0], f = row[1], v = row[vi];
       tot[f][k] += v; sumT[f] += v;
-      if (inTarget(row, state.shBasis)) tgt[f][k] += v;
-      if (inTarget(row, "then")) sumThen[f] += v;
-      if (inTarget(row, "now")) sumNow[f] += v;
+      const hit = inTarget(row, state.shBasis), hitThen = inTarget(row, "then"), hitNow = inTarget(row, "now");
+      if (hit) tgt[f][k] += v;
+      if (hitThen) sumThen[f] += v;
+      if (hitNow) sumNow[f] += v;
+      if (aTest && aTest(row)) { aT[k] += v; aS.t += v; if (hit) aG[k] += v; if (hitThen) aS.then += v; if (hitNow) aS.now += v; }
     }
     const allTot = ys.map((_, k) => tot.reduce((a, f) => a + f[k], 0)), allTgt = ys.map((_, k) => tgt.reduce((a, f) => a + f[k], 0));
 
@@ -3082,13 +3708,35 @@
     const chartEl = document.getElementById("sh-chart");
     const narrow = isNarrow(chartEl);
     const share = (a, b) => b > 0 ? a / b : null;
-    const focus = state.shFocus === "none" ? null : +state.shFocus;
-    const traces = M.funders.flatMap((f, i) => {
+    const aggF = isAgg(state.shFocus), focus = state.shFocus === "none" || aggF ? null : +state.shFocus;
+    // The largest funders on their own lines (and the chosen one); the rest pooled by type
+    const fold = foldFunders(tot.map(a => a.map(v => v || null)), focus);
+    // Series after the funders' own: the pools, then a funder type in focus (its members added up)
+    const extra = new Map();                    // index in tot -> { label, color }
+    const addRaw = (oT, oG, label, color) => {
+      const i = tot.length; tot.push(oT); tgt.push(oG); sumT.push(oT.reduce((a, b) => a + b, 0)); extra.set(i, { label, color });
+      return i;
+    };
+    const addSeries = (members, label, color) => addRaw(ys.map((_, k) => members.reduce((a, i) => a + tot[i][k], 0)),
+      ys.map((_, k) => members.reduce((a, i) => a + tgt[i][k], 0)), label, color);
+    const poolIdx = fold.pools.map(p => addSeries(p.idx, p.label, p.color));
+    const pnP = poolNote(fold.pools); if (pnP) notes.push(pnP);
+    let aggIdx = null, aggRow = null;
+    if (aggF) {
+      aggRow = { f: aggLabel(state.shFocus), agg: true, then: share(aS.then, aS.t), now: share(aS.now, aS.t), total: aS.t };
+      aggIdx = addRaw(aT, aG, aggRow.f, AGG_COLOR);
+      notes.push(aggNote(state.shFocus, si));
+    }
+    showNotes("sh-note", notes);
+    const lineIdx = fold.shown.concat(poolIdx, aggIdx !== null ? [aggIdx] : []);
+    const traces = lineIdx.flatMap(i => {
+      const ex = extra.get(i), f = ex ? ex.label : M.funders[i];
       if (!(sumT[i] > 0)) return [];
-      const dim = focus !== null && focus !== i;
+      const dim = (focus !== null && focus !== i) || (aggIdx !== null && aggIdx !== i);
+      const strong = focus === i || i === aggIdx;
       const t = { type: "scatter", mode: "lines+markers", name: f, x: ys, y: ys.map((_, k) => share(tgt[i][k], tot[i][k])),
         connectgaps: false, opacity: dim ? 0.2 : 1,
-        line: { color: FUNDER_COLORS[f], width: focus === i ? 3.5 : 2.2 },
+        line: { color: ex ? ex.color : focus === i ? fcolOne(f) : fcol(f), width: strong ? 3.5 : 2.2 },
         marker: { size: 6, symbol: ys.map((_, k) => tot[i][k] < SMALL_YEAR ? "circle-open" : "circle") },
         text: ys.map((_, k) => fmt(tot[i][k])),
         hovertemplate: "%{x} · " + f + ": %{y:.1%} of %{text}<extra></extra>" };
@@ -3111,25 +3759,25 @@
     document.getElementById("sh-table-title").textContent = `Share going to ${target}, ${s}, ${span(r)}`;
     const rowsT = M.funders.map((f, i) => ({ f, i, then: share(sumThen[i], sumT[i]), now: share(sumNow[i], sumT[i]), total: sumT[i] }))
       .filter(x => x.total > 0).sort((a, b) => (b.then || 0) - (a.then || 0));
-    const allSum = sumT.reduce((a, b) => a + b, 0);
+    const allSum = sumT.slice(0, M.funders.length).reduce((a, b) => a + b, 0);
     const allRow = { f: "All funders", then: share(sumThen.reduce((a, b) => a + b, 0), allSum), now: share(sumNow.reduce((a, b) => a + b, 0), allSum), total: allSum };
     const p1 = v => v == null ? dash : (100 * v).toFixed(1) + "%";
     document.getElementById("sh-table").innerHTML =
       `<thead><tr><th>Funder</th><th class="num">When disbursed</th><th class="num">${isDebt ? "Today (latest rating)" : "Today (FY27)"}</th><th class="num">Change</th><th class="num">Health aid to countries</th></tr></thead><tbody>` +
-      rowsT.concat([allRow]).map(x => `<tr class="${x.f === "All funders" ? "total" : ""}${focus !== null && x.i === focus ? " selected" : ""}"><td>${x.f === "All funders" ? "All funders" + (si === 0 ? " (may double count)" : "") : `<span class="swatch" style="background:${FUNDER_COLORS[x.f]}"></span>${esc(x.f)}`}</td>` +
+      rowsT.concat(aggRow ? [aggRow] : [], [allRow]).map(x => `<tr class="${x.f === "All funders" || x.agg ? "total" : ""}${(focus !== null && x.i === focus) || x.agg ? " selected" : ""}"><td>${x.agg ? esc(x.f) : x.f === "All funders" ? (si === 0 ? "All funders with IATI data (may double count)" : "All funders and groups") : `<span class="swatch" style="background:${fcol(x.f)}"></span>${esc(x.f)}`}</td>` +
         `<td class="num">${p1(x.then)}</td><td class="num">${p1(x.now)}</td>` +
         `<td class="num">${x.then != null && x.now != null ? ((x.now - x.then) * 100 >= 0 ? "+" : "") + ((x.now - x.then) * 100).toFixed(1) + " pts" : dash}</td>` +
         `<td class="num">${fmt(x.total)}</td></tr>`).join("") + "</tbody>";
     setCSV("share", ["source", "years", "target_group", "funder", "share_when_disbursed", "share_fy27", "health_aid_to_countries", "dollars"],
-      rowsT.concat([allRow]).map(x => [s, span(r), state.shTarget, x.f, x.then == null ? "" : x.then.toFixed(4), x.now == null ? "" : x.now.toFixed(4), Math.round(x.total), dollarsKey()]),
+      rowsT.concat(aggRow ? [aggRow] : [], [allRow]).map(x => [s, span(r), state.shTarget, x.f, x.then == null ? "" : x.then.toFixed(4), x.now == null ? "" : x.now.toFixed(4), Math.round(x.total), dollarsKey()]),
       `share_${state.shTarget}_${state.shBasis}_${s}_${span(r)}_${dollarsFile()}`);
   }
 
   // ---- Footer -----------------------------------------------------------------------------
   document.getElementById("footer").innerHTML =
     `<p>Data built ${esc(M.built)} from the project's core table. Funders are defined by channel (the organization that ` +
-    `disbursed the money); in the CRS, money a donor routes through one of the six multilateral funders is credited to the ` +
-    `multilateral that spends it. Health means DAC sectors 121, 122, 123, and 130; the Global Fund, Gavi, WHO, and UNAIDS count ` +
+    `disbursed the money); in the CRS, money a donor routes through one of the multilateral funders is credited to the ` +
+    `multilateral that spends it. Health means DAC sectors 121, 122, 123, and 130; the Global Fund, Gavi, WHO, UNAIDS, and PAHO count ` +
     `all their spending as health. IATI figures are disbursements plus expenditures; CRS figures are ODA disbursements; ` +
     `IHME figures are development assistance for health by channel, converted to current dollars with the US GDP deflator.</p>` +
     `<p>Income and lending groups "when the money was disbursed" use the World Bank fiscal year starting in July of each ` +
@@ -3159,7 +3807,7 @@
     else if (state.tab === "funder") renderFunder();
     else if (state.tab === "share") renderShare();
     else if (state.tab === "country") renderCountry();
-    else { renderSources(); renderAllDonors(); renderGrid(); }
+    else { renderSources(); renderTypes(); renderAllDonors(); renderGrid(); }
     writeHash();
     syncViewToggles();
     ["inc-table", "sh-table", "cty-table", "src-table", "ad-table", "fd-src-table", "fd-ag-table"].forEach(sortableTable);
